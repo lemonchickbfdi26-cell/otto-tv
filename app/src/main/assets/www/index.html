@@ -574,6 +574,7 @@ function autonomy(){
 }
 async function ask(text, ev){
   text = (text || '').trim();
+  if (busy && !ev && text) { window.__queued = text; return; } // голос сэра не теряем — ответим сразу после текущей мысли
   if (!text || busy || !sample || mode !== 'face' || (bodies && phase !== 'pile')) return;
   if (!ev) { autoCount = 0; if (sleeping) { sleeping = false; text = '(ты спал, тебя разбудили этой фразой) ' + text; } hint.textContent = ''; }
   busy = true; if (!ev) qEl.value = ''; aiNote.textContent = ''; sayEl.textContent = '...';
@@ -596,6 +597,7 @@ async function ask(text, ev){
     aiNote.textContent = err && err.code === 'rate_limited' ? 'Слишком часто, подожди немного.' : err && err.code === 'not_granted' ? 'Доступ к ИИ не разрешён.' : 'Не получилось, попробуй ещё раз.';
   }
   lastAct = now; busy = false;
+  if (window.__queued) { const q = window.__queued; window.__queued = null; setTimeout(() => ask(q), 300); }
 }
 document.getElementById('ai').addEventListener('submit', e => { e.preventDefault(); ask(qEl.value); });
 document.getElementById('bMic').onclick = () => { if (!dict) return; const p = dict.start(); if (p && p.catch) p.catch(() => {}); };

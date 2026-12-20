@@ -9,3 +9,5 @@ body.app #say.err{color:#ffd400;font-size:18px}
 body.app #panel{display:none}
 body.app.dbg #panel{display:block;position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;background:rgba(10,10,30,.94);padding:12px 16px 20px;z-index:5;-webkit-user-select:text;user-select:text}
 #keyIn{flex:1 1 220px;font:inherit;font-size:16px;color:var(--ink);background:#141424;border:1px solid #33335a;border-radius:10px;min-height:44px;padding:8px 12px}
+#heard{position:fixed;top:30px;left:0;right:0;text-align:center;font-size:15px;color:#aab4ff;opacity:.75;pointer-events:none;text-shadow:0 1px 0 #000}
+#heard.ok{color:#fff;opacity:.95}

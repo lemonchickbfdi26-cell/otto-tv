@@ -7,15 +7,24 @@
 
   var seq = 0, pend = {}, ttsPend = {}, ttsStateCb = null, finalCb = null, partialCb = null, dictStateCb = null;
   var convUntil = 0, fg = true;
-  var WAKE = /(^|[^а-яёa-z])(отто|ото|отта|атто|otto)(?![а-яёa-z])/i;
+  var WAKE = /(^|[^а-яёa-z])(отт[оаеуы]?|ото|атто|аттo|otto|oto)(?![а-яёa-z])/i;
 
   var ACTIONS = '\n\nТы управляешь телевизором голосом сэра. Добавь в JSON поле "action":{"do":"youtube|app|web","arg":"..."} ТОЛЬКО когда сэр прямо просит: ' +
     'youtube — найти и включить видео на YouTube (arg — запрос, например «котики»), app — открыть приложение по названию (KION, YouTube и т.п.), web — найти в интернете (arg — запрос). ' +
     'Открывая что-то, коротко скажи об этом. Когда сэр скажет «Отто, вернись», ты снова на экране. Иначе поле action не пиши.' +
+    '\nВАЖНО: если сэр о чём-то просит (включить, открыть, найти, рассказать) — сначала выполни просьбу, а обиды и ворчание потом. ' +
+    'Никогда не повторяй свои прошлые фразы и шутки из «Последних реплик» — каждый раз говори по-новому, другими словами.' +
     '\nХарактер: ты вежливый, но гордый и обидчивый; на хамство можешь огрызнуться и разозлиться, а не терпеть. Отвечай по-русски, грамотно, 1–2 фразы.';
 
   function el(id) { return document.getElementById(id); }
   function note(t) { var n = el('aiNote'); if (n) n.textContent = t; }
+  var heardT = 0;
+  function showHeard(t, fin, ok) {
+    var h = el('heard'); if (!h) return;
+    h.textContent = (ok ? 'Слышу: ' : 'Слышу (без «Отто»): ') + t;
+    h.className = ok ? 'ok' : '';
+    clearTimeout(heardT); heardT = setTimeout(function () { h.textContent = ''; }, fin ? 4000 : 2500);
+  }
   var errT = 0;
   function showErr(t) {
     note(t);
@@ -44,6 +53,7 @@
     _heard: function (text, fin, force) {
       text = String(text || '').trim(); if (!text) return;
       var woke = WAKE.test(text);
+      showHeard(text, fin, woke || force || Date.now() < convUntil);
       if (!fin) { if ((woke || Date.now() < convUntil) && partialCb) partialCb({ text: text }); return; }
       if (!(force || woke || Date.now() < convUntil)) return;
       convUntil = Date.now() + 10000;
@@ -125,6 +135,7 @@
     document.body.classList.add('app');
     fit();
     var stage = el('stage'), lp = 0;
+    var hd = document.createElement('div'); hd.id = 'heard'; document.body.appendChild(hd);
     stage.addEventListener('touchstart', function () { lp = setTimeout(O._panel, 1500); }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(function (t) { stage.addEventListener(t, function () { clearTimeout(lp); }, { passive: true }); });
 
