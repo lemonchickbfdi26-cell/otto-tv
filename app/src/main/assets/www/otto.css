@@ -11,3 +11,8 @@ body.app.dbg #panel{display:block;position:fixed;left:0;right:0;bottom:0;max-hei
 #keyIn{flex:1 1 220px;font:inherit;font-size:16px;color:var(--ink);background:#141424;border:1px solid #33335a;border-radius:10px;min-height:44px;padding:8px 12px}
 #heard{position:fixed;top:30px;left:0;right:0;text-align:center;font-size:15px;color:#aab4ff;opacity:.75;pointer-events:none;text-shadow:0 1px 0 #000}
 #heard.ok{color:#fff;opacity:.95}
+body.app.ov,body.app.ov #stage{background:transparent!important}
+body.app.ov #c{filter:drop-shadow(0 0 3px rgba(0,0,0,.85));opacity:.92}
+body.app.ov #hint,body.app.ov #heard,body.app.ov #gif{display:none!important}
+body.app #wrap{transition:opacity .6s}
+body.app.ovfade #wrap,body.app.ovfade #say{opacity:0;transition:opacity .6s}

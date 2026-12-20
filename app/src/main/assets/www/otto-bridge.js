@@ -6,11 +6,12 @@
   if (!A) return;
 
   var seq = 0, pend = {}, ttsPend = {}, ttsStateCb = null, finalCb = null, partialCb = null, dictStateCb = null;
-  var convUntil = 0, fg = true;
+  var convUntil = 0, fg = true, ovLast = 0;
   var WAKE = /(^|[^а-яёa-z])(отт[оаеуы]?|ото|атто|аттo|otto|oto)(?![а-яёa-z])/i;
 
   var ACTIONS = '\n\nТы управляешь телевизором голосом сэра. Добавь в JSON поле "action":{"do":"youtube|app|web","arg":"..."} ТОЛЬКО когда сэр прямо просит: ' +
     'youtube — найти и включить видео на YouTube (arg — запрос, например «котики»), app — открыть приложение по названию (KION, YouTube и т.п.), web — найти в интернете (arg — запрос). ' +
+    'home — вернуться на свой экран целиком, когда сэр просит выключить/закрыть KION или YouTube. ' +
     'Открывая что-то, коротко скажи об этом. Когда сэр скажет «Отто, вернись», ты снова на экране. Иначе поле action не пиши.' +
     '\nВАЖНО: если сэр о чём-то просит (включить, открыть, найти, рассказать) — сначала выполни просьбу, а обиды и ворчание потом. ' +
     'Никогда не повторяй свои прошлые фразы и шутки из «Последних реплик» — каждый раз говори по-новому, другими словами.' +
@@ -47,6 +48,7 @@
       var p = ttsPend[id];
       if (st === 'start') { if (ttsStateCb) ttsStateCb({ state: 'speaking' }); return; }
       if (ttsStateCb) ttsStateCb({ state: 'idle' });
+      ovLast = Date.now();
       convUntil = Date.now() + 10000;
       if (p) { delete ttsPend[id]; st === 'done' ? p.res() : p.rej(new Error('tts')); }
     },
@@ -56,7 +58,7 @@
       showHeard(text, fin, woke || force || Date.now() < convUntil);
       if (!fin) { if ((woke || Date.now() < convUntil) && partialCb) partialCb({ text: text }); return; }
       if (!(force || woke || Date.now() < convUntil)) return;
-      convUntil = Date.now() + 10000;
+      convUntil = Date.now() + 10000; ovLast = Date.now();
       if (finalCb) finalCb({ text: text });
     },
     _mic: function (st) {
@@ -67,6 +69,11 @@
       if (dictStateCb) dictStateCb({ state: st === 'listening' || st === 'hearing' ? 'listening' : 'idle' });
     },
     _fg: function (v) { fg = v; },
+    _overlay: function (on) {
+      window.__ov = on; ovLast = Date.now();
+      document.body.classList.toggle('ov', on);
+      document.body.classList.remove('ovfade');
+    },
     _panel: function () { document.body.classList.toggle('dbg'); },
     action: function (a) {
       if (!a || typeof a !== 'object' || !a['do']) return;
@@ -108,6 +115,17 @@
       return Promise.resolve(null);
     }
   };
+
+  // Лицо поверх KION/YouTube: тихо 9 секунд после разговора — плавно исчезает
+  setInterval(function () {
+    if (!window.__ov) return;
+    var busyNow = Object.keys(pend).length || Object.keys(ttsPend).length;
+    if (busyNow) { ovLast = Date.now(); return; }
+    if (Date.now() - ovLast > 9000 && !document.body.classList.contains('ovfade')) {
+      document.body.classList.add('ovfade');
+      setTimeout(function () { if (window.__ov && document.body.classList.contains('ovfade')) A.hideOverlay(); }, 700);
+    }
+  }, 500);
 
   // Экран: холст растягивается под пропорции экрана, лицо 1200×800 остаётся по центру без искажений
   function fit() {

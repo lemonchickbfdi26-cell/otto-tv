@@ -11,7 +11,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.MutableContextWrapper;
+import android.graphics.PixelFormat;
+import android.media.AudioManager;
+import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -41,7 +47,10 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
     private VoiceLoop voice;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
-    private boolean foreground = false, pageReady = false;
+    private boolean foreground = false, pageReady = false, overlay = false;
+    private MutableContextWrapper webCtx;
+    private final AudioManager.OnAudioFocusChangeListener focusL = f -> { };
+    private boolean ducking = false;
     private String pendingHeard = null;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -58,7 +67,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
-        web = new WebView(this);
+        webCtx = new MutableContextWrapper(this);
+        web = new WebView(webCtx);
         web.setBackgroundColor(0xFF000000);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -107,6 +117,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
             Keys.prepareFolder();
         try { OttoService.start(this); } catch (Exception ignored) { }
+        askOverlayOnce();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 && voice.available()
                 && Keys.prefs(this).getBoolean("listen", true)) voice.setEnabled(true);
@@ -115,6 +126,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
     // ---------- жизненный цикл ----------
     @Override protected void onResume() {
         super.onResume();
+        hideOverlay(true);
         foreground = true;
         immersive();
         voice.setListener(this);
@@ -171,8 +183,9 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
     // ---------- голос ----------
     @Override public void onHeard(String text, boolean fin) {
-        if (foreground) { heardToJs(text, fin, false); return; }
+        if (foreground || overlay) { heardToJs(text, fin, false); return; }
         if (!fin || !WAKE.matcher(text).find()) return;
+        if (showOverlay()) { heardToJs(text, true, true); return; } // лицо поверх KION/YouTube
         Intent i = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 .putExtra("heard", text);
@@ -188,12 +201,84 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
     }
 
     @Override public void onSpeech(String id, String state) {
-        if (!"start".equals(state)) voice.setPaused(false);
+        if (!"start".equals(state)) {
+            voice.setPaused(false);
+            if (ducking) { ducking = false; try { audio().abandonAudioFocus(focusL); } catch (Exception ignored) { } }
+        }
         js("window.__otto&&__otto._tts(" + JSONObject.quote(id) + "," + JSONObject.quote(state) + ")");
     }
 
     private void js(final String code) {
         ui.post(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    // ---------- лицо поверх других приложений ----------
+    private boolean canOverlay() {
+        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+    }
+
+    private void askOverlayOnce() {
+        if (canOverlay() || Keys.prefs(this).getBoolean("askedOverlay", false)) return;
+        Keys.prefs(this).edit().putBoolean("askedOverlay", true).apply();
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) { }
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean showOverlay() {
+        if (overlay) return true;
+        if (!canOverlay() || web == null) return false;
+        try {
+            ViewGroup parent = (ViewGroup) web.getParent();
+            if (parent != null) parent.removeView(web);
+            webCtx.setBaseContext(getApplicationContext());
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                    Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                            : WindowManager.LayoutParams.TYPE_PHONE,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.CENTER;
+            web.setBackgroundColor(0x00000000);
+            wm().addView(web, lp);
+            overlay = true;
+            js("window.__otto&&__otto._overlay(true)");
+            return true;
+        } catch (Exception e) {
+            reattach();
+            return false;
+        }
+    }
+
+    private void hideOverlay(boolean toActivity) {
+        if (!overlay) { if (toActivity && web != null && web.getParent() == null) reattach(); return; }
+        overlay = false;
+        try { wm().removeView(web); } catch (Exception ignored) { }
+        js("window.__otto&&__otto._overlay(false)");
+        reattach();
+    }
+
+    private void reattach() {
+        if (web == null) return;
+        webCtx.setBaseContext(this);
+        web.setBackgroundColor(0xFF000000);
+        if (web.getParent() == null) setContentView(web);
+    }
+
+    private AudioManager audio() {
+        return (AudioManager) getSystemService(AUDIO_SERVICE);
+    }
+
+    private WindowManager wm() {
+        return (WindowManager) getApplicationContext().getSystemService(WINDOW_SERVICE);
+    }
+
+    private void bringHome() {
+        Intent i = new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        ui.post(() -> { try { startActivity(i); } catch (Exception ignored) { } });
     }
 
     // ---------- действия ----------
@@ -208,6 +293,9 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
                     launch(view("https://m.youtube.com/results?search_query=" + URLEncoder.encode(a, "UTF-8")));
                     return "ok";
                 }
+                case "home":
+                    bringHome();
+                    return "ok";
                 case "web":
                     launch(view("https://yandex.ru/search/?text=" + URLEncoder.encode(a, "UTF-8")));
                     return "ok";
@@ -298,10 +386,15 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         @JavascriptInterface public boolean speak(final String id, final String text, final float pitch, final float rate) {
             ui.post(() -> {
                 voice.pauseNow(); // сначала вернуть звук и выключить микрофон, потом говорить
+                if (!foreground && !ducking) { // поверх KION/YouTube — приглушить их, пока Отто говорит
+                    try { audio().requestAudioFocus(focusL, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK); ducking = true; } catch (Exception ignored) { }
+                }
                 if (!speaker.speak(id, text, pitch, rate)) onSpeech(id, "error");
             });
             return true;
         }
+
+        @JavascriptInterface public void hideOverlay() { ui.post(() -> MainActivity.this.hideOverlay(false)); }
 
         @JavascriptInterface public void stopSpeak() { speaker.stop(); voice.setPaused(false); }
 
