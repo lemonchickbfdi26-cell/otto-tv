@@ -131,7 +131,7 @@
     // Служебная панель: ключ, микрофон, состояние
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
-    box.innerHTML = '<input id="keyIn" type="password" autocomplete="off" placeholder="Ключ Z.ai, если нет key.txt">' +
+    box.innerHTML = '<input id="keyIn" type="password" autocomplete="off" placeholder="Ключ Z.ai (пусто + Сохранить = брать из key.txt)">' +
       '<button id="keySave" type="button">Сохранить ключ</button><button id="micT" type="button">Микрофон: вкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
@@ -142,12 +142,12 @@
         var s = JSON.parse(A.status());
         listenOn = s.listen;
         el('micT').textContent = 'Микрофон: ' + (s.listen ? 'вкл' : 'выкл');
-        stat.textContent = 'Ключ: ' + (s.key ? 'есть (' + s.keyWhere + ')' : 'нет — положи в ' + s.keyPath) +
+        stat.textContent = 'Ключ: ' + (s.key ? s.keyMask + ', откуда: ' + s.keyWhere : 'нет — положи в ' + s.keyPath) +
           ' · ИИ: ' + (O.provider || '—') + ' · распознавание речи: ' + (s.mic ? 'есть' : 'нет') +
           ' · голос: ' + (s.tts ? (s.ttsRu ? 'русский' : 'нет русского голоса!') : 'загружается') + ' · Android ' + s.android;
       } catch (e) {}
     }
-    el('keySave').onclick = function () { var k = el('keyIn').value.trim(); if (k) { A.setKey(k); el('keyIn').value = ''; showStat(); note('Ключ сохранён.'); } };
+    el('keySave').onclick = function () { var k = el('keyIn').value.trim(); A.setKey(k); el('keyIn').value = ''; showStat(); note(k ? 'Ключ сохранён.' : 'Ключ из панели стёрт — беру из key.txt.'); };
     el('micT').onclick = function () { A.listen(!listenOn); setTimeout(showStat, 300); };
     el('pClose').onclick = O._panel;
     setInterval(function () { if (document.body.classList.contains('dbg')) showStat(); }, 1500);

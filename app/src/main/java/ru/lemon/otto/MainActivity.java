@@ -292,6 +292,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
                 return new JSONObject()
                         .put("key", !where.isEmpty())
                         .put("keyWhere", where)
+                        .put("keyMask", Keys.mask(Keys.zaiKey(MainActivity.this)))
                         .put("keyPath", Keys.mainFile().getAbsolutePath())
                         .put("mic", voice.available())
                         .put("listen", voice.isEnabled())
