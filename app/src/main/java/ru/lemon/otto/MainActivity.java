@@ -210,6 +210,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
                     launch(view("https://yandex.ru/search/?text=" + URLEncoder.encode(a, "UTF-8")));
                     return "ok";
                 case "app": {
+                    String q = norm(a);
+                    if (q.contains("ютуб") || q.contains("youtube")) return doAction("youtube", "");
                     Intent i = findApp(a);
                     if (i == null) return "notfound";
                     launch(i);
@@ -231,24 +233,50 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         ui.post(() -> { try { startActivity(i); } catch (Exception ignored) { } });
     }
 
-    /** Ищет установленное приложение по названию: «кион», «KION», «ютуб»... */
+    /** Ищет установленное приложение по названию — и кириллицей, и латиницей: «кион» = «KION». */
     private Intent findApp(String name) {
-        String n = name.toLowerCase(Locale.ROOT).replace("ё", "е");
-        if (n.contains("ютуб") || n.contains("youtube")) n = "youtube";
-        if (n.contains("кион") || n.contains("kion")) n = "kion";
+        String n = norm(name);
+        if (n.isEmpty()) return null;
+        String[] want = {n, toLat(n)};
         PackageManager pm = getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> apps = pm.queryIntentActivities(main, 0);
+        String bestPkg = null; int bestScore = 0;
         for (ResolveInfo r : apps) {
-            String label = String.valueOf(r.loadLabel(pm)).toLowerCase(Locale.ROOT).replace("ё", "е");
             String pkg = r.activityInfo.packageName;
             if (pkg.equals(getPackageName())) continue;
-            if (label.contains(n) || n.contains(label) && label.length() > 2) {
-                Intent i = pm.getLaunchIntentForPackage(pkg);
-                if (i != null) return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            String label = norm(String.valueOf(r.loadLabel(pm)));
+            String[] have = {label, toLat(label), pkg.toLowerCase(Locale.ROOT)};
+            for (String w : want) for (String h : have) {
+                if (w.length() < 2 || h.isEmpty()) continue;
+                int score = h.equals(w) ? 3 : h.contains(w) ? 2 : (w.contains(h) && h.length() > 2) ? 1 : 0;
+                if (score > bestScore) { bestScore = score; bestPkg = pkg; }
             }
         }
-        return null;
+        if (bestPkg == null) return null;
+        Intent i = pm.getLaunchIntentForPackage(bestPkg);
+        return i == null ? null : i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.toLowerCase(Locale.ROOT).replace("ё", "е").replaceAll("[^a-zа-я0-9]", "");
+    }
+
+    private static final String RU = "абвгдезийклмнопрстуфхцы";
+    private static final String[] LAT = {"a", "b", "v", "g", "d", "e", "z", "i", "i", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "h", "c", "y"};
+
+    /** Кириллица → латиница, грубо: «кион» → «kion», «ютуб» → «utub», «тикток» → «tiktok». */
+    private static String toLat(String s) {
+        StringBuilder b = new StringBuilder();
+        for (char ch : s.toCharArray()) {
+            int k = RU.indexOf(ch);
+            if (k >= 0) b.append(LAT[k]);
+            else if (ch == 'ж') b.append("zh"); else if (ch == 'ч') b.append("ch");
+            else if (ch == 'ш' || ch == 'щ') b.append("sh"); else if (ch == 'ю') b.append("u");
+            else if (ch == 'я') b.append("ya"); else if (ch == 'э') b.append("e");
+            else if (ch == 'ъ' || ch == 'ь') { } else b.append(ch);
+        }
+        return b.toString();
     }
 
     // ---------- мост для страницы ----------
