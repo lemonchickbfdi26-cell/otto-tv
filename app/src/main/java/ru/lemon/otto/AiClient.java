@@ -41,7 +41,7 @@ final class AiClient {
                 return r;
             } catch (HttpErr e) {
                 errs.append(p[2]).append(": ").append(e.code).append("; ");
-                if (zai && e.code == 401) { badKey = true; errs.append("ключ ").append(Keys.mask(key)).append(" не принят; "); }
+                if (zai && e.code == 401) badKey = true;
             } catch (Exception e) {
                 errs.append(p[2]).append(": ").append(e.getClass().getSimpleName()).append("; ");
             }
@@ -65,10 +65,8 @@ final class AiClient {
         body.put("messages", msgs);
         body.put("temperature", 0.85);
         body.put("max_tokens", 1400);
-        if (zai) {
-            body.put("response_format", new JSONObject().put("type", "json_object"));
-            body.put("thinking", new JSONObject().put("type", "disabled"));
-        }
+        body.put("response_format", new JSONObject().put("type", "json_object"));
+        if (zai) body.put("thinking", new JSONObject().put("type", "disabled"));
 
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);

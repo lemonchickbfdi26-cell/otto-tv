@@ -34,29 +34,22 @@ final class Keys {
         } catch (Exception e) { return ""; }
     }
 
-    /** Порядок: ключ из служебной панели, потом R001/key.txt, потом папка приложения. */
     static String zaiKey(Context c) {
-        String k = prefs(c).getString("key", "");
-        if (k.isEmpty()) k = read(mainFile());
+        String k = read(mainFile());
         if (k.isEmpty()) {
             File own = c.getExternalFilesDir(null);
             if (own != null) k = read(new File(own, "key.txt"));
         }
+        if (k.isEmpty()) k = prefs(c).getString("key", "");
         return k;
     }
 
     static String where(Context c) {
-        if (!prefs(c).getString("key", "").isEmpty()) return "служебная панель";
         if (!read(mainFile()).isEmpty()) return mainFile().getAbsolutePath();
         File own = c.getExternalFilesDir(null);
         if (own != null && !read(new File(own, "key.txt")).isEmpty()) return new File(own, "key.txt").getAbsolutePath();
+        if (!prefs(c).getString("key", "").isEmpty()) return "настройки приложения";
         return "";
-    }
-
-    /** Ключ без секрета: первые 4 и последние 3 символа и длина — чтобы сверить, тот ли ключ. */
-    static String mask(String k) {
-        if (k == null || k.length() < 8) return k == null || k.isEmpty() ? "нет" : "слишком короткий (" + k.length() + ")";
-        return k.substring(0, 4) + "…" + k.substring(k.length() - 3) + " (" + k.length() + " симв.)";
     }
 
     static void save(Context c, String key) {
