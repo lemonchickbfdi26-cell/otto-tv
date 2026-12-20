@@ -217,7 +217,7 @@ function drawMorph(k, E0, E1, e, pupil){
   });
 }
 function render(){
-  ctx.fillStyle = BLUE; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, window.OX||0, window.OY||0); ctx.fillStyle = BLUE; ctx.fillRect(-(window.OX||0), -(window.OY||0), cv.width, cv.height);
   if (mode === 'pereryv') return;
   const F = LOOK.face; ctx.save();
   if (!bodies) { const br = sleeping ? 1 + .012*Math.sin(now*1.6) : 1; ctx.translate(600 + F.x, 400 + F.y); ctx.rotate(F.rot*Math.PI/180); ctx.scale(F.scale*br, F.scale*br); ctx.translate(-600, -400); }
@@ -257,8 +257,8 @@ function render(){
   if (!bodies) ANIMS.forEach(a => { const p = animPos(a); A(a.id, p.x, p.y, p.scale, false, p.rot); });
 }
 function noise(){
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) { if (Math.random() < .5) { const v = Math.random()*255|0; ctx.fillStyle = 'rgb('+v+','+v+','+v+')'; ctx.fillRect(x, y, 6, 6); } }
+  ctx.setTransform(1, 0, 0, 1, window.OX||0, window.OY||0); const ox = window.OX||0, oy = window.OY||0; ctx.fillStyle = '#000'; ctx.fillRect(-ox, -oy, cv.width, cv.height);
+  for (let y = -oy; y < H + oy; y += 6) for (let x = -ox; x < W + ox; x += 6) { if (Math.random() < .5) { const v = Math.random()*255|0; ctx.fillStyle = 'rgb('+v+','+v+','+v+')'; ctx.fillRect(x, y, 6, 6); } }
 }
 
 // ---------- behaviour ----------
@@ -640,7 +640,7 @@ bV.onclick = () => { vi = (vi + 1) % VOICES.length; vmode = VOICES[vi][0]; stopV
 // ---------- UI ----------
 stage.addEventListener('click', ev => {
   if (mode !== 'face') { advance(); return; }
-  const r = stage.getBoundingClientRect(); poke((ev.clientX - r.left)/r.width*W, (ev.clientY - r.top)/r.height*H);
+  const r = stage.getBoundingClientRect(); poke((ev.clientX - r.left)/r.width*cv.width - (window.OX||0), (ev.clientY - r.top)/r.height*cv.height - (window.OY||0));
 });
 addEventListener('keydown', e => { if (mode === 'cursor') advance(); });
 document.getElementById('bShake').onclick = shake;

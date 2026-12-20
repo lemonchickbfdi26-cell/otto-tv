@@ -16,15 +16,25 @@
 
   function el(id) { return document.getElementById(id); }
   function note(t) { var n = el('aiNote'); if (n) n.textContent = t; }
+  var errT = 0;
+  function showErr(t) {
+    note(t);
+    setTimeout(function () {
+      var s = el('say'); if (!s) return;
+      s.textContent = t; s.classList.add('err'); clearTimeout(errT);
+      errT = setTimeout(function () { if (s.textContent === t) s.textContent = ''; s.classList.remove('err'); }, 7000);
+    }, 50);
+  }
 
   var O = window.__otto = {
     provider: '',
     _ai: function (id, r) {
       var p = pend[id]; if (!p) return; delete pend[id];
       if (r && r.ok) { O.provider = r.provider; p.res({ text: r.text }); }
-      else { var e = new Error(r && r.error || 'error'); e.code = 'ai_failed'; note('ИИ не ответил: ' + (r && r.error || '')); p.rej(e); }
+      else { var e = new Error(r && r.error || 'error'); e.code = 'ai_failed'; showErr('Не могу думать: ' + (r && r.error || 'нет ответа')); p.rej(e); }
     },
     _tts: function (id, st) {
+      if (st === 'error') showErr('Голос не работает — проверь русский голос в настройках синтеза речи.');
       var p = ttsPend[id];
       if (st === 'start') { if (ttsStateCb) ttsStateCb({ state: 'speaking' }); return; }
       if (ttsStateCb) ttsStateCb({ state: 'idle' });
@@ -42,8 +52,8 @@
     _mic: function (st) {
       var d = el('mic');
       if (d) d.className = st === 'listening' ? 'on' : st === 'hearing' ? 'hear' : '';
-      if (st === 'noperm') note('Нет доступа к микрофону — разреши его в настройках Android.');
-      if (st === 'nonet') note('Распознавание речи без интернета не работает.');
+      if (st === 'noperm') showErr('Нет доступа к микрофону — разреши его в настройках Android.');
+      if (st === 'nonet') showErr('Распознавание речи без интернета не работает.');
       if (dictStateCb) dictStateCb({ state: st === 'listening' || st === 'hearing' ? 'listening' : 'idle' });
     },
     _fg: function (v) { fg = v; },
@@ -51,7 +61,7 @@
     action: function (a) {
       if (!a || typeof a !== 'object' || !a['do']) return;
       var r = A.action(String(a['do']), String(a.arg || ''));
-      if (r === 'notfound') note('Не нашёл приложение «' + a.arg + '».');
+      if (r === 'notfound') showErr('Не нашёл приложение «' + a.arg + '».');
     }
   };
 
@@ -89,20 +99,32 @@
     }
   };
 
-  // Экран: лицо 3:2 по центру, панель — только по кнопке «назад» или долгому нажатию
+  // Экран: холст растягивается под пропорции экрана, лицо 1200×800 остаётся по центру без искажений
   function fit() {
-    var s = el('stage'); if (!s) return;
-    var W = innerWidth, H = innerHeight, w = W, h = W * 2 / 3;
-    if (h > H) { h = H; w = H * 1.5; }
-    s.style.width = w + 'px'; s.style.height = h + 'px';
+    var c = el('c'); if (!c) return;
+    var a = innerWidth / Math.max(1, innerHeight), cw = 1200, ch = 800;
+    if (a > 1.5) cw = Math.round(800 * a); else ch = Math.round(1200 / a);
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    window.OX = (cw - 1200) / 2; window.OY = (ch - 800) / 2;
   }
   addEventListener('resize', fit);
+  fit();
+
+  // Пока идёт гифка, поля вокруг неё красим в цвет её угла
+  var probe = document.createElement('canvas'); probe.width = probe.height = 1;
+  var pc = probe.getContext('2d');
+  setInterval(function () {
+    var g = el('gif'), s = el('stage'), c = el('c');
+    if (!g || !s || !g.src || g.style.display === 'none' || !g.naturalWidth || g.hidden) { if (s) s.style.background = ''; if (c) c.style.visibility = ''; return; }
+    if (c) c.style.visibility = 'hidden';
+    try { pc.drawImage(g, 3, 3, 1, 1, 0, 0, 1, 1); var d = pc.getImageData(0, 0, 1, 1).data; s.style.background = 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')'; } catch (e) {}
+  }, 80);
 
   document.addEventListener('DOMContentLoaded', function () {
     document.body.classList.add('app');
     fit();
     var stage = el('stage'), lp = 0;
-    var mic = document.createElement('div'); mic.id = 'mic'; stage.appendChild(mic);
     stage.addEventListener('touchstart', function () { lp = setTimeout(O._panel, 1500); }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(function (t) { stage.addEventListener(t, function () { clearTimeout(lp); }, { passive: true }); });
 
@@ -131,7 +153,12 @@
     setInterval(function () { if (document.body.classList.contains('dbg')) showStat(); }, 1500);
     setTimeout(function () {
       showStat();
-      try { var s = JSON.parse(A.status()); if (!s.key) note('Нет ключа Z.ai — пока думаю через запасной ИИ. Ключ: ' + s.keyPath); } catch (e) {}
+      try {
+        var s = JSON.parse(A.status());
+        if (!s.key) showErr('Нет ключа Z.ai. Вставь его в ' + s.keyPath + ' или в служебной панели (кнопка «Назад»).');
+        else if (s.tts && !s.ttsRu) showErr('Нет русского голоса: установи «Синтез речи Google» и выбери русский.');
+        else if (!s.mic) showErr('Нет распознавания речи: нужно приложение Google.');
+      } catch (e) {}
     }, 2500);
   });
 })();
