@@ -62,7 +62,7 @@
     _mic: function (st) {
       var d = el('mic');
       if (d) d.className = st === 'listening' ? 'on' : st === 'hearing' ? 'hear' : '';
-      if (st === 'noperm') showErr('Нет доступа к микрофону — разреши его в настройках Android.');
+      if (st === 'noperm' && fg) showErr('Нет доступа к микрофону — разреши его в настройках Android.');
       if (st === 'nonet') showErr('Распознавание речи без интернета не работает.');
       if (dictStateCb) dictStateCb({ state: st === 'listening' || st === 'hearing' ? 'listening' : 'idle' });
     },

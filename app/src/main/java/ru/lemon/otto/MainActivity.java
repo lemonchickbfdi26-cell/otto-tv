@@ -119,6 +119,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         immersive();
         voice.setListener(this);
         voice.setMuteMusic(true);
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                && Keys.prefs(this).getBoolean("listen", true)) voice.setEnabled(true);
         js("window.__otto&&__otto._fg(true)");
     }
 

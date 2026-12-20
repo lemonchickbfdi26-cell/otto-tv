@@ -175,7 +175,8 @@ final class VoiceLoop implements RecognitionListener {
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: wait = 150; break;
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: wait = 800; destroyRecognizer(); break;
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
-                unmute(); state("noperm"); enabled = false; return;
+                // в фоне новые Android не дают слушать — не сдаёмся, пробуем реже
+                state("noperm"); wait = 5000; destroyRecognizer(); break;
             case SpeechRecognizer.ERROR_NETWORK:
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
             case SpeechRecognizer.ERROR_SERVER: wait = 3000; state("nonet"); break;
