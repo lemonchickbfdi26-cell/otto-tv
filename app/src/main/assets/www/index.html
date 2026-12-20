@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>otto</title>
+<meta name="claude:search" content="Живое лицо для самодельного телевизора: экран загрузки R_001 в стиле синего экрана, пробуждение и мультяшное лицо из нарисованных от руки деталей. Лицо моргает, смотрит по сторонам, меняет эмоции, говорит и рассыпается при встряске. Похоже на ТВ-голову персонажа или тамагочи в телевизоре.">
+<style>
+:root{color-scheme:dark;--bg:#0b0b12;--ink:#e9e9ff;--blue:#0000f0;--btn:#1c1c2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#wrap{max-width:1100px;margin:0 auto;padding:12px}
+#stage{position:relative;width:100%;aspect-ratio:3/2;background:#000;border-radius:14px;overflow:hidden;touch-action:manipulation;cursor:pointer}
+#stage img,#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#stage.full{border-radius:0}
+#hint{text-align:center;font-size:14px;opacity:.7;margin:8px 0 0}
+#say{text-align:center;font-size:19px;margin:10px auto 0;max-width:820px;min-height:1.5em}
+</style>
+<div id="wrap">
+  <div id="stage"><canvas id="c" width="1200" height="800"></canvas><img id="gif" alt=""></div>
+  <p id="hint">Загрузка...</p>
+  <p id="say" aria-live="polite"></p>
+</div>
+
+<style>
+#panel{max-width:1100px;margin:0 auto;padding:4px 12px 28px}
+#panel h2{font-size:15px;font-weight:600;margin:14px 0 8px;opacity:.8}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--btn);border:1px solid #33335a;border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{background:#26264a}
+button:focus-visible{outline:2px solid #8a8aff;outline-offset:2px}
+button.on{background:var(--blue);border-color:#6a6aff}
+#shk,.note{font-size:14px;opacity:.75;margin-top:8px}
+#q{flex:1 1 220px;font:inherit;font-size:16px;color:var(--ink);background:#141424;border:1px solid #33335a;border-radius:10px;min-height:44px;padding:8px 12px}
+#q:focus-visible{outline:2px solid #8a8aff}
+</style>
+<div id="panel">
+  <form id="ai" class="row" autocomplete="off">
+    <input id="q" placeholder="Скажи Отто что-нибудь..." maxlength="300">
+    <button id="bSend" type="submit">Отправить</button>
+    <button id="bMic" type="button" hidden>Микрофон</button>
+    <button id="bVoice" type="button" class="on" hidden>Голос: вкл</button>
+  </form>
+  <p id="aiNote" class="note"></p>
+  <div class="row">
+    <button id="bAuto" type="button" class="on">Сам по себе: вкл</button>
+    <button id="bShake" type="button">Встряхнуть</button>
+    <button id="bRestart" type="button">Запуск заново</button>
+    <button id="bSkip" type="button">Пропустить загрузку</button>
+    <button id="bFull" type="button">Во весь экран</button>
+  </div>
+  <p id="shk" class="note">Тап по экрану — ткнуть R_001. На планшете трясти можно по-настоящему, здесь — кнопкой.</p>
+</div>
+
+<link rel="stylesheet" href="otto.css">
+<script src="otto-bridge.js"></script>
+<script>
+{
+const MAN = {"121":[-81,-27,169,117],"122":[-109,-48,227,155],"119":[-119,-89,241,208],"118":[-140,-63,274,178],"120":[-129,-76,262,152],"117":[-128,-71,266,195],"021":[-12,-12,24,24],"019":[-41,-41,82,82],"031":[-27,-50,55,101],"025":[-83,-83,166,166],"030":[-14,-76,40,152],"022":[-65,-65,131,131],"032":[-36,-36,72,73],"023":[-44,-44,88,88],"033":[-65,-65,131,131],"029":[-62,-61,117,119],"024":[-93,-93,187,187],"028":[-61,-42,121,115],"027":[-85,-87,156,162],"026":[-41,-41,83,83],"020":[-22,-22,44,44],"040":[-92,-22,184,41],"045":[-92,-43,185,86],"037":[-93,-46,178,79],"039":[-79,-37,163,92],"043":[-92,-34,178,52],"038":[-79,-89,170,143],"044":[-86,-27,171,74],"042":[-92,-27,186,60],"034":[-90,-27,183,61],"035":[-92,-15,186,41],"041":[-43,-11,86,22],"036":[-91,-37,177,70],"116":[-89,-53,175,103],"100":[-82,-80,159,150],"107":[-54,-67,110,128],"095":[-16,-38,36,76],"096":[-84,-75,168,148],"097":[-64,-70,127,137],"113":[-54,-50,109,101],"112":[-46,-88,101,173],"105":[-73,-99,160,172],"094":[-48,-77,85,155],"104":[-63,-102,116,178],"111":[-89,-71,162,142],"106":[-63,5,124,42],"110":[-90,-124,188,204],"098":[-73,-35,142,73],"114":[-86,-52,172,104],"102":[-80,-70,172,130],"103":[-29,-89,65,166],"108":[-104,-111,219,222],"109":[-108,-48,217,92],"093":[-89,-80,171,166],"101":[-56,-43,115,110],"115":[-114,-73,230,148],"099":[-68,-81,137,157],"048":[-80,-27,155,57],"054":[-85,-51,166,107],"051":[-96,-41,191,97],"047":[-88,-26,173,63],"052":[-38,-71,79,145],"050":[-17,-19,35,38],"046":[-94,-16,190,30],"049":[-29,-33,58,66],"053":[-81,-27,169,65],"079":[-108,-11,216,27],"086":[-90,-32,180,67],"083":[-116,-41,232,70],"081":[-56,-66,113,133],"080":[-104,-44,210,113],"085":[-97,-39,194,93],"078":[-96,-36,184,63],"084":[-102,-24,205,55],"082":[-44,-50,88,79],"091":[-157,-46,327,101],"089":[23,-69,127,159],"087":[-138,-74,288,164],"092":[-102,-93,212,206],"090":[-39,-41,78,83],"088":[-138,-74,116,151],"003":[-111,36,218,75],"010":[-82,-66,152,133],"001":[-111,-111,222,222],"002":[-119,-26,239,137],"005":[-111,-67,231,178],"012":[-95,-14,192,25],"007":[-108,-111,213,167],"011":[-73,-74,147,147],"004":[-119,6,235,105],"006":[-120,-67,231,178],"009":[-102,-40,203,69],"008":[-100,-29,203,65],"016":[-105,10,207,97],"014":[-106,-21,213,128],"017":[-106,-58,212,165],"015":[-96,41,189,66],"018":[-105,-58,212,165],"013":[-106,-106,213,213],"067":[-140,-64,275,118],"074":[-52,-102,104,204],"059":[-138,-82,263,172],"069":[-97,-44,191,132],"072":[-43,-47,113,93],"063":[-100,-41,195,87],"075":[-148,-55,299,99],"071":[-132,-25,265,60],"076":[-105,-22,196,42],"070":[-129,-60,261,119],"066":[-103,-48,211,126],"056":[-146,-40,290,88],"061":[-118,-24,230,72],"058":[-128,-71,265,121],"060":[-75,-91,144,187],"068":[8,-33,60,71],"062":[-135,-37,269,61],"077":[-145,-74,294,124],"057":[-97,-41,200,144],"065":[-88,-47,179,80],"064":[-37,-25,76,49],"073":[-108,-47,223,93],"055":[-115,-71,237,108]};
+const W = 1200, H = 800, BLUE = '#0000f0';
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const gif = document.getElementById('gif'), hint = document.getElementById('hint'), stage = document.getElementById('stage');
+const IMG = {};
+const off = document.createElement('canvas'); off.width = 420; off.height = 420; const oc = off.getContext('2d');
+
+// ---------- loading ----------
+const GIFS = {boot:5960, cursor:0, fade:1800, blue:2400, pereryv:0};
+const GURL = {};
+function loadAll(){
+  const ids = Object.keys(MAN); let done = 0; const total = ids.length + Object.keys(GIFS).length;
+  const tick = () => { done++; hint.textContent = 'Загрузка ' + Math.round(done/total*100) + '%'; };
+  const ps = ids.map(id => new Promise(r => { const im = new Image(); im.onload = () => { tick(); r(); }; im.onerror = () => { tick(); r(); }; im.src = 'a/' + id + '.png'; IMG[id] = im; }));
+  Object.keys(GIFS).forEach(g => ps.push(fetch(g + '.gif').then(r => r.blob()).then(b => { GURL[g] = b; tick(); }).catch(tick)));
+  return Promise.all(ps);
+}
+function playGif(name){ gif.style.display = 'block'; if (gif._u) URL.revokeObjectURL(gif._u); gif._u = URL.createObjectURL(GURL[name]); gif.src = gif._u; }
+function hideGif(){ gif.style.display = 'none'; }
+
+// ---------- drawing helpers ----------
+const CUSTOM = {};
+function A(id, x, y, s, flip, rot){
+  if (CUSTOM[id]) { const c = customImg(id, s || 1); if (!c.complete) return; s = s || 1; ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot * Math.PI/180); ctx.scale(flip ? -s : s, s); ctx.drawImage(c, -100, -100, 200, 200); ctx.restore(); return; }
+  const m = MAN[id], im = IMG[id]; if (!m || !im || !im.complete) return;
+  s = s || 1; ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot * Math.PI/180); ctx.scale(flip ? -s : s, s);
+  ctx.drawImage(im, m[0], m[1], m[2], m[3]); ctx.restore();
+}
+function Aon(c, id, x, y, s, flip){
+  const m = MAN[id], im = IMG[id]; if (!m || !im) return;
+  s = s || 1; c.save(); c.translate(x, y); c.scale(flip ? -s : s, s); c.drawImage(im, m[0], m[1], m[2], m[3]); c.restore();
+}
+const CLOSED = {'001':1,'002':1,'003':1,'004':1,'005':1,'006':1};
+function drawEye(e, px, py, blink, pulse){
+  // e: {o,m,p,f,ps}
+  if (blink >= 0.33 && blink < 0.75 && CLOSED[e.o]) { A('008', 0, 18, 1, e.f); return; }
+  let sy = 1; if (blink > 0 && blink < 0.33) sy = 1 - blink*0.45; else if (blink >= 0.75) sy = 0.85 + (blink-0.75)*0.6;
+  ctx.save(); ctx.scale(1, sy);
+  if (e.m && e.p) {
+    oc.clearRect(0, 0, 420, 420); oc.globalCompositeOperation = 'source-over';
+    Aon(oc, e.m, 210, 210, 1, e.f); oc.globalCompositeOperation = 'source-in';
+    const ps = (e.ps || 1) * (e.p === '025' ? pulse : 1);
+    Aon(oc, e.p, 210 + px, 210 + py, ps, false); oc.globalCompositeOperation = 'source-over';
+    ctx.drawImage(off, -210, -210);
+  }
+  A(e.o, 0, 0, 1, e.f);
+  ctx.restore();
+}
+
+// ---------- emotions ----------
+const CV = 10; // глаза чуть в кучку
+const EL = [400, 330], ER = [790, 330], BR = [800, 165], MO = [520, 560], BW = [830, 650];
+const E = (o, m, p, f, x, y, ps) => ({o, m, p, f: !!f, x: x||0, y: y||0, ps: ps||1});
+const TALK = {'058':'117','067':'118','075':'119','070':'120','053':'121','073':'122'};
+const EMO = {
+  'спокойная': {l:E('001','013','025'), r:E('001','013','019',0,0,5), b:['034',0,0], m:['055',0,0], bw:[0,1]},
+  'радость':   {l:E('009'), r:E('009'), b:['034',0,10,0,8], m:['067',40,0], bw:[-10,1], fx:['100',1010,190,.8]},
+  'злость':    {l:E('005','017','025',0,0,15), r:E('005','017','030',1,-10,15), b:['036',0,35,1], m:['070',0,10,.88], bw:[0,.88,0,20], fx:['097',1020,170,.8]},
+  'удивление': {l:E('001','013','025'), r:E('001','013','020'), b:['039',0,-25], m:['052',20,20], bw:[0,1], fx:['103',1030,200,.8]},
+  'ехидство':  {l:E('002','014','025',0,0,10), r:E('002','014','019',0,25,10), b:['042',0,35], m:['065',40,-20], bw:[12,1]},
+  'умиление':  {l:E('001','013','025'), r:E('001','013','024'), b:['034',0,0], m:['053',20,0], bw:[0,1], fx:['101',1030,190,.8]},
+  'сонная':    {l:E('003','015','025',0,0,40), r:E('003','015','019',0,0,75), b:['035',0,65], m:['046',10,0], bw:[-6,1,0,20], fx:['102',1020,160,.88]},
+  'грусть':    {l:E('006','018','025',0,0,25), r:E('006','018','024',1,-6,22,.8), b:['037',-10,40,1], m:['063',20,25,.62], bw:[8,.88,10,30], tears:1},
+  'смех':      {l:E('009'), r:E('009'), b:['039',0,0], m:['067',40,0], bw:[-14,1], fx:['107',1030,190,.8], talk:1},
+  'усталость': {l:E('002','014','025',0,0,20), r:E('002','014','019',0,0,25), b:['035',0,45], m:['046',10,10], bw:[0,1,0,10]},
+  'обида':     {l:E('004','016','025'), r:E('004','016','019',0,-20,8), b:['036',0,40,1], m:['064',20,0], bw:[0,1]},
+};
+const ORDER = ['спокойная','радость','удивление','ехидство','умиление','злость','грусть','сонная','смех','усталость','обида'];
+let bowOff = false, lastEmo = 'спокойная';
+const LOOK = {bow: '087', brow: true, leftPupil: '025', face: {x: 0, y: 0, rot: 0, scale: 1}, mouth: {x: 0, y: 0}, extra: []};
+let cur = 'спокойная', prev = null, trans = 9, plan = {}, jelly = 0;
+
+// ---------- state ----------
+let mode = 'load', modeT = 0, now = 0;
+let look = {x:0, y:0, tx:0, ty:0, next:2}, blink = {l:-1, r:-1, next:3};
+let talkT = 0, talkM = null, talkNext = 0, hypno = 0;
+let shakes = 0, bodies = null, phase = '', phaseT = 0, pause = 0;
+const shkEl = document.getElementById('shk');
+
+function switchTo(n){
+  if (n === cur || !EMO[n]) return; prev = cur; cur = n; trans = 0;
+  // как автоанимация: у каждой детали своя задержка, ось, наклон и кривая
+  const keys = ['l','r','b','m','w','f'], eases = ['back','back','bounce','elastic','back','bounce'];
+  plan = {};
+  keys.forEach((k, i) => plan[k] = {d: [0,.05,.1,.07,.14,.18][i] + Math.random()*.06, ax: Math.random() < .5 ? 'y' : 'x',
+    tilt: (Math.random() < .5 ? -1 : 1) * (.15 + Math.random()*.2), ease: eases[(i + (Math.random()*3|0)) % eases.length]});
+}
+const EASE = {
+  back: t => { const c = 1.70158; return 1 + (c+1)*Math.pow(t-1, 3) + c*Math.pow(t-1, 2); },
+  bounce: t => { const n = 7.5625, d = 2.75; if (t < 1/d) return n*t*t; if (t < 2/d) return n*(t-=1.5/d)*t + .75; if (t < 2.5/d) return n*(t-=2.25/d)*t + .9375; return n*(t-=2.625/d)*t + .984375; },
+  elastic: t => t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, -10*t)*Math.sin((t*10 - .75)*(2*Math.PI)/3) + 1,
+};
+function setEmo(n){ if (!EMO[n]) return; switchTo(n); document.querySelectorAll('#emo button').forEach(b => b.classList.toggle('on', b.dataset.n === n)); }
+
+// ---------- face render ----------
+function parts(e){
+  e = e || EMO[cur];
+  const P = [
+    {k:'l', x:EL[0], y:EL[1], r:85},
+    {k:'r', x:ER[0], y:ER[1], r:85},
+    {k:'b', x:BR[0] + (e.b[1]||0), y:BR[1] + (e.b[2]||0), r:60},
+    {k:'m', x:MO[0] + (e.m[1]||0) + LOOK.mouth.x, y:MO[1] + (e.m[2]||0) + LOOK.mouth.y, r:70},
+  ];
+  if (!bowOff) P.push({k:'w', x:BW[0] + (e.bw[2]||0), y:BW[1] + (e.bw[3]||0), r:62});
+  if (e.fx) P.push({k:'f', x:e.fx[1], y:e.fx[2], r:45});
+  return P;
+}
+function drawPart(k, e){
+  const pulse = 1 + 0.035*Math.sin(hypno);
+  if (k === 'l' || k === 'r') {
+    const ee = e[k], bl = k === 'l' ? blink.l : blink.r;
+    drawEye(ee, ee.x + look.x + (k === 'l' ? CV : -CV), ee.y + look.y, bl, pulse);
+    if (e.tears) A('095', k === 'l' ? 10 : 70, 140 + 10*Math.sin(now*3 + (k==='l'?0:2)), .85);
+  } else if (k === 'b') { if (LOOK.brow) A(e.b[0], 0, 0, 1, !!e.b[3], e.b[4]||0); }
+  else if (k === 'm') {
+    let id = e.m[0];
+    if (talkT > 0 && e.m[0] === EMO[cur].m[0]) id = talkM || id;
+    A(id, 0, 0, e.m[3]||1);
+  } else if (k === 'w') A(LOOK.bow || '087', 0, 0, e.bw[1]||1, false, e.bw[0]||0);
+  else if (k === 'f') A(e.fx[0], 0, 4*Math.sin(now*2.5), e.fx[3]||.8, false, e.fx[0] === '093' ? now*240 % 360 : 0);
+}
+function sig(k, e){
+  if (k === 'l' || k === 'r') return e[k].o + e[k].m + e[k].p + e[k].f;
+  if (k === 'b') return e.b[0] + (e.b[3] ? 'f' : '');
+  if (k === 'm') return e.m[0];
+  if (k === 'f') return e.fx ? e.fx[0] : '';
+  return 'w';
+}
+const L = (a, b, t) => a + (b - a)*t;
+// «автоанимация»: старая деталь растягивается в размер новой и тает, новая проявляется из размера старой
+function partBox(k, e, pupil){
+  let id, s = 1, f = false;
+  if (k === 'l' || k === 'r') { id = pupil ? e[k].p : e[k].o; f = !pupil && e[k].f; if (pupil) s = e[k].ps || 1; }
+  else if (k === 'b') { id = e.b[0]; f = !!e.b[3]; }
+  else if (k === 'm') { id = e.m[0]; s = e.m[3] || 1; }
+  else if (k === 'f') { id = e.fx[0]; s = e.fx[3] || .8; }
+  const m = MAN[id]; if (!m) return {x: -60, y: -60, w: 120, h: 120};
+  let x = m[0]*s, w = m[2]*s; if (f) x = -(x + w);
+  return {x, y: m[1]*s, w, h: m[3]*s};
+}
+function drawMorph(k, E0, E1, e, pupil){
+  const b0 = partBox(k, E0, pupil), b1 = partBox(k, E1, pupil);
+  const T = {x: L(b0.x, b1.x, e), y: L(b0.y, b1.y, e), w: L(b0.w, b1.w, e), h: L(b0.h, b1.h, e)};
+  const a1 = Math.max(0, Math.min(1, (e - .2)/.6));
+  if (pupil) { // глаз не тянем, только смешиваем зрачки
+    ctx.save(); ctx.globalAlpha = 1 - a1; drawPart(k, E0); ctx.restore();
+    ctx.save(); ctx.globalAlpha = a1; drawPart(k, E1); ctx.restore(); return;
+  }
+  [[E0, b0, 1 - a1], [E1, b1, a1]].forEach(([E, b, al]) => {
+    if (al <= .01) return;
+    ctx.save(); ctx.globalAlpha = al;
+    ctx.translate(T.x + T.w/2, T.y + T.h/2); ctx.scale(T.w / Math.max(1, b.w), T.h / Math.max(1, b.h)); ctx.translate(-(b.x + b.w/2), -(b.y + b.h/2));
+    drawPart(k, E); ctx.restore();
+  });
+}
+function render(){
+  ctx.fillStyle = BLUE; ctx.fillRect(0, 0, W, H);
+  if (mode === 'pereryv') return;
+  const F = LOOK.face; ctx.save();
+  if (!bodies) { const br = sleeping ? 1 + .012*Math.sin(now*1.6) : 1; ctx.translate(600 + F.x, 400 + F.y); ctx.rotate(F.rot*Math.PI/180); ctx.scale(F.scale*br, F.scale*br); ctx.translate(-600, -400); }
+  const E1 = EMO[cur], P1 = parts(E1);
+  const E0 = prev && trans < 1 ? EMO[prev] : null, P0 = E0 ? parts(E0) : null;
+  const tk = k => { const p = plan[k] || {d:0}; return Math.max(0, Math.min(1, (trans - p.d)/0.5)); };
+  // лёгкий «подскок» всего лица в момент смены — как вздох перед новой эмоцией
+  P1.forEach(p => {
+    let x = p.x, y = p.y, a = 0;
+    const k = p.k, q = P0 ? P0.find(o => o.k === k) : null, pl = plan[k] || {tilt:0, ease:'back'}, t = tk(k);
+    const eb = t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; // плавно, без перелёта
+    if (q && !bodies) { x = L(q.x, p.x, eb); y = L(q.y, p.y, eb); }
+    if (bodies && bodies[k]) { const b = bodies[k]; x = b.x; y = b.y; a = b.a; }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    if (E0 && q && t < 1 && !bodies) {
+      const same = sig(k, E0) === sig(k, E1);
+      if ((k === 'l' || k === 'r') && E0[k].o === E1[k].o && E0[k].f === E1[k].f) {
+        // форма глаза та же: зрачок плавно переезжает и меняет размер; новый зрачок проявляется сквозь старый
+        const a0 = E0[k], a1 = E1[k], ee = Object.assign({}, a1, {x: L(a0.x, a1.x, eb), y: L(a0.y, a1.y, eb), ps: L(a0.ps, a1.ps, eb)});
+        if (a0.p !== a1.p) drawMorph(k, Object.assign({}, E0, {[k]: Object.assign({}, a0, {x: ee.x, y: ee.y})}), Object.assign({}, E1, {[k]: ee}), eb, true);
+        else drawPart(k, Object.assign({}, E1, {[k]: ee}));
+      } else if (!same && k !== 'w') drawMorph(k, E0, E1, eb);
+      else if (k === 'b') drawPart(k, Object.assign({}, E1, {b: [E1.b[0], 0, 0, E1.b[3], L(E0.b[4]||0, E1.b[4]||0, eb)]}));
+      else if (k === 'm') drawPart(k, Object.assign({}, E1, {m: [E1.m[0], 0, 0, L(E0.m[3]||1, E1.m[3]||1, eb)]}));
+      else if (k === 'w') drawPart(k, Object.assign({}, E1, {bw: [L(E0.bw[0]||0, E1.bw[0]||0, eb), L(E0.bw[1]||1, E1.bw[1]||1, eb), 0, 0]}));
+      else drawPart(k, E1);
+    } else if (E0 && !q && t < 1 && !bodies) { ctx.globalAlpha = eb; const sc = .6 + .4*eb; ctx.scale(sc, sc); drawPart(k, E1); }
+    else {
+      if (k === 'm' && talkT > 0) { const w = Math.sin(now*32)*.07; ctx.scale(1 - w, 1 + w); }
+      drawPart(k, E1);
+    }
+    ctx.restore();
+  });
+  if (P0) P0.forEach(q => { if (!P1.find(p => p.k === q.k)) { const tq = tk(q.k), sc = 1 - tq; if (sc > 0) { ctx.save(); ctx.globalAlpha = sc; ctx.translate(q.x, q.y); ctx.scale(.6 + .4*sc, .6 + .4*sc); drawPart(q.k, E0); ctx.restore(); } } });
+  if (!bodies) LOOK.extra.forEach(x => { const p = place(x); A(x.id, p.x, p.y, p.s, x.flip, x.rot); });
+  ctx.restore();
+  if (!bodies) ANIMS.forEach(a => { const p = animPos(a); A(a.id, p.x, p.y, p.scale, false, p.rot); });
+}
+function noise(){
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) { if (Math.random() < .5) { const v = Math.random()*255|0; ctx.fillStyle = 'rgb('+v+','+v+','+v+')'; ctx.fillRect(x, y, 6, 6); } }
+}
+
+// ---------- behaviour ----------
+function idle(dt){
+  const tg = lookTarget(); if (tg) { look.tx = tg.x; look.ty = tg.y; look.next = .5; }
+  look.next -= dt; if (look.next <= 0) { look.next = 1.5 + Math.random()*3; const big = Math.random() < .3; look.tx = (Math.random()*2-1)*(big?26:12); look.ty = (Math.random()*2-1)*(big?18:8); }
+  look.x += (look.tx - look.x) * Math.min(1, dt*9); look.y += (look.ty - look.y) * Math.min(1, dt*9);
+  blink.next -= dt; if (blink.next <= 0) { blink.next = 2.5 + Math.random()*4; blink.l = 0; blink.r = Math.random() < .1 ? -0.3 : 0; }
+  ['l','r'].forEach(k => { if (blink[k] > -1) { blink[k] += dt / 0.28; if (blink[k] >= 1) blink[k] = -1; } });
+  hypno += dt * 2.2;
+  talkTick(dt);
+  if (EMO[cur].talk && talkT <= 0 && Math.random() < dt*0.6) talk(1.2);
+}
+function talkTick(dt){
+  if (speaking && now > speakUntil) speaking = false;
+  if (speaking) talkT = Math.max(talkT, .3);
+  if (talkT > 0) { talkT -= dt; talkNext -= dt; if (talkNext <= 0) { talkNext = .08 + Math.random()*.08; const base = EMO[cur].m[0];
+      if (TALK[base]) talkM = Math.random() < .55 ? TALK[base] : base;
+      else { const r = Math.random(); talkM = r < .4 ? base : r < .75 ? '080' : '081'; } }
+    if (talkT <= 0) talkM = null; }
+}
+function talk(s){ talkT = s; talkNext = 0; }
+
+// shake physics
+const MOODS = ['удивление','удивление','ехидство','обида','злость','злость','усталость'];
+function shake(){
+  if (mode === 'pereryv') return;
+  if (mode !== 'face') return;
+  if (phase === 'pile' && shakes >= 7) { shakes++; updShk(); goPereryv(); return; }
+  shakes++; updShk(); ANIMS = []; lookAt = null; nextAt = 0; wasAsleep = sleeping; sleeping = false;
+  const P = parts(); bodies = {};
+  P.forEach(p => { const b = bodies[p.k] || {}; bodies[p.k] = {x: b.x || p.x, y: b.y || p.y, a: b.a || 0, vx: (Math.random()*2-1)*700, vy: -300 - Math.random()*500, va: (Math.random()*2-1)*8, r: p.r, hx: p.x, hy: p.y}; });
+  phase = 'fall'; phaseT = 0; talkT = 0;
+}
+function updShk(){}
+function physics(dt){
+  if (!bodies) return;
+  phaseT += dt;
+  const B = Object.values(bodies);
+  if (phase === 'fall' || phase === 'pile') {
+    B.forEach(b => { b.vy += 2000*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.a += b.va*dt;
+      if (b.y > H - b.r*1.35) { b.y = H - b.r*1.35; b.vy *= -0.25; b.vx *= 0.85; b.va *= 0.8; }
+      if (b.x < b.r*.8) { b.x = b.r*.8; b.vx *= -0.5; } if (b.x > W - b.r*.8) { b.x = W - b.r*.8; b.vx *= -0.5; } });
+    for (let i = 0; i < B.length; i++) for (let j = i+1; j < B.length; j++) { const a = B[i], b = B[j];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, mn = (a.r + b.r)*.75;
+      if (d < mn) { const o = (mn - d)/2, nx = dx/d, ny = dy/d; a.x -= nx*o; a.y -= ny*o; b.x += nx*o; b.y += ny*o; const rv = (b.vx-a.vx)*nx + (b.vy-a.vy)*ny; if (rv < 0) { a.vx += nx*rv*.5; a.vy += ny*rv*.5; b.vx -= nx*rv*.5; b.vy -= ny*rv*.5; } } }
+    if (phase === 'fall' && phaseT > 2.2) {
+      if (shakes >= 7) { phase = 'pile'; phaseT = 0; setEmo('усталость'); jelly = 0; onShaken(true); }
+      else { phase = 'back'; phaseT = 0; B.forEach(b => { b.sx = b.x; b.sy = b.y; b.sa = b.a; });
+        if (bodies.w) bodies.w.wrong = Math.random() < .35; setEmo(MOODS[Math.min(shakes-1, MOODS.length-1)]); jelly = 0;
+        const P = parts(); P.forEach(p => { if (bodies[p.k]) { bodies[p.k].hx = p.x; bodies[p.k].hy = p.y; } }); }
+    }
+    if (phase === 'pile' && phaseT > 15) { phase = 'back'; phaseT = 0; B.forEach(b => { b.sx = b.x; b.sy = b.y; b.sa = b.a; }); }
+  } else if (phase === 'back') {
+    const wrongHold = bodies.w && bodies.w.wrong ? 1.4 : 0;
+    B.forEach(b => { const isW = !!bodies.w && b === bodies.w && bodies.w.wrong;
+      let tx = b.hx, ty = b.hy;
+      if (isW && phaseT < 0.6 + wrongHold) { tx = 600; ty = 70; }
+      let t = isW && phaseT >= 0.6 + wrongHold ? Math.min(1, (phaseT - 0.6 - wrongHold)/0.5) : Math.min(1, phaseT/0.6);
+      if (isW && phaseT >= 0.6 + wrongHold && !b.fixed) { b.fixed = 1; b.sx = b.x; b.sy = b.y; b.sa = b.a; }
+      const e = 1 - Math.pow(1-t, 3); b.x = b.sx + (tx - b.sx)*e; b.y = b.sy + (ty - b.sy)*e; b.a = b.sa*(1-e); });
+    if (phaseT > 0.7 + wrongHold + 0.5) { bodies = null; phase = ''; jelly = 1; onShaken(false); }
+  }
+}
+function goPereryv(){ mode = 'pereryv'; modeT = 0; bodies = null; phase = ''; playGif('pereryv'); hint.textContent = 'Перерыв... он обиделся. Вернётся через 12 секунд.'; }
+
+// ---------- boot sequence ----------
+function start(){
+  shakes = 0; updShk(); bodies = null; phase = ''; setEmo('спокойная');
+  mode = 'boot'; modeT = 0; playGif('boot'); hint.textContent = 'Запуск R_001...';
+}
+function advance(){
+  if (mode === 'cursor') { mode = 'fade'; modeT = 0; playGif('fade'); hint.textContent = ''; }
+  else if (mode === 'face') { const i = ORDER.indexOf(cur); setEmo(ORDER[(i+1) % ORDER.length]); }
+}
+function skip(){ hideGif(); mode = 'wake'; modeT = 0; hint.textContent = 'Просыпается...'; }
+const WAKE = [ // [time, emo, extra]
+  [0, 'w0'], [0.9, 'w1'], [1.7, 'w2'], [2.6, 'w3'], [3.4, 'спокойная']
+];
+EMO.w0 = {l:E('012'), r:E('012'), b:['035',0,70], m:['046',10,0], bw:[0,1,0,20]};
+EMO.w1 = {l:E('003','015','025',0,0,45), r:E('003','015','019',0,0,75), b:['035',0,60], m:['046',10,0], bw:[0,1,0,15]};
+EMO.w2 = {l:E('008'), r:E('008'), b:['039',0,10], m:['074',20,20], bw:[-8,1,0,10]};
+EMO.w3 = {l:E('002','014','025',0,0,10), r:E('002','014','019',0,0,10), b:['034',0,20], m:['046',10,0], bw:[0,1]};
+
+let last = performance.now();
+function frame(t){
+  try { step(t); } catch (err) { console.error(err); bodies = null; phase = ''; }
+  requestAnimationFrame(frame);
+}
+function step(t){
+  const dt = Math.min(0.05, (t - last)/1000); last = t; now = t/1000; modeT += dt; trans = Math.min(9, trans + dt);
+  if (mode === 'boot' && modeT > 5.96) { mode = 'cursor'; modeT = 0; playGif('cursor'); hint.textContent = 'Нажми на экран или любую клавишу, чтобы продолжить'; }
+  else if (mode === 'fade' && modeT > 1.8) { mode = 'blue'; modeT = 0; playGif('blue'); }
+  else if (mode === 'blue' && modeT > 2.4) { hideGif(); mode = 'wake'; modeT = 0; hint.textContent = 'Просыпается...'; }
+  if (mode === 'wake') {
+    let k = WAKE[0][1]; WAKE.forEach(w => { if (modeT >= w[0]) k = w[1]; });
+    if (k !== cur) switchTo(k);
+    if (modeT > 3.4) { mode = 'face'; setEmo('спокойная'); lastAct = now; hint.textContent = ''; }
+    look.x *= .9; look.y *= .9; hypno += dt;
+    render();
+  } else if (mode === 'face') {
+    if (!bodies) { idle(dt); autonomy(); } else { hypno += dt*6; physics(dt); talkTick(dt); }
+    render();
+  } else if (mode === 'pereryv') {
+    if (modeT > 12) { hideGif(); mode = 'static'; modeT = 0; }
+  } else if (mode === 'static') {
+    noise(); if (modeT > 0.5) { mode = 'face'; shakes = 3; updShk(); setEmo('обида'); hint.textContent = 'Вернулся. Немного обижен.'; }
+  }
+}
+
+
+// ---------- AI ----------
+const NAMES = {"121": "кошачий открытый", "122": "кошачья кривая открытая", "119": "нервный оскал открытый", "118": "зубастая улыбка открытая", "120": "рычит открытый", "117": "косой оскал открытый", "021": "крошечный", "019": "обычный", "031": "овал", "025": "гипно-кольца", "030": "щель", "022": "большой", "032": "крестик", "023": "с бликом", "033": "прицел", "029": "звезда", "024": "блестящий", "028": "сердце", "027": "спираль", "026": "кольцо", "020": "маленький", "040": "волнистая", "045": "домиком", "037": "грустная", "039": "высокая", "043": "зигзаг", "038": "галочка", "044": "крючок", "042": "скептик", "034": "дуга", "035": "ровная", "041": "чёрточка", "036": "злая", "116": "стрелка", "100": "искорки", "107": "нотка", "095": "слеза-капелька", "096": "много пота", "097": "злость", "113": "пузырь сна", "112": "молния", "105": "восклицательный и вопрос", "094": "капля пота", "104": "вопрос", "111": "вздох", "106": "многоточие", "110": "идея", "098": "смущение", "114": "линии скорости", "102": "Zzz", "103": "восклицательный", "108": "шок-лучи", "109": "кружится голова", "093": "загрузка", "101": "сердечко", "115": "помехи", "099": "блеск", "048": "грустный", "054": "треугольник", "051": "открытый", "047": "улыбка", "052": "крик", "050": "маленький о", "046": "ровный", "049": "о", "053": "кошачий", "079": "М Б П", "086": "Э", "083": "Е И", "081": "О", "080": "А", "085": "Л Т Д", "078": "пауза", "084": "Ф В", "082": "У", "091": "сплющена", "089": "правое крыло", "087": "бабочка целиком", "092": "растянута", "090": "узелок", "088": "левое крыло", "003": "сонный", "010": "зажмурился", "001": "открыт", "002": "полуприкрыт", "005": "злой", "012": "линия", "007": "улыбается", "011": "отключился", "004": "прищур", "006": "грустный", "009": "закрыт счастье", "008": "закрыт", "016": "маска прищур", "014": "маска полуприкрыт", "017": "маска злой", "015": "маска сонный", "018": "маска грустный", "013": "маска открыт", "067": "зубастая улыбка", "074": "зевок", "059": "хохот", "069": "слюнки", "072": "свист", "063": "подкова дрожит", "075": "нервный оскал", "071": "пьяная S", "076": "пфф", "070": "рычит", "066": "клыки разные", "056": "до ушей кривая", "061": "бе набок", "058": "косой оскал", "060": "ужас", "068": "о сбоку", "062": "волна страха", "077": "широкий рот-лодка", "057": "язык наружу", "065": "ехидная", "064": "дуется", "073": "кошачья кривая", "055": "ухмылка-крючок"};
+const MASK = {'001':'013','002':'014','003':'015','004':'016','005':'017','006':'018'};
+const rng = (a, b) => { const o = {}; for (let i = a; i <= b; i++) { const k = String(i).padStart(3, '0'); if (NAMES[k]) o[k] = NAMES[k]; } return o; };
+const CAT = {eyes: rng(1, 12), pupils: rng(19, 33), brows: rng(34, 45), mouths: Object.assign(rng(46, 77), rng(117, 122)), fx: rng(93, 116)};
+const list = o => Object.keys(o).map(k => k + ' ' + o[k]).join('; ');
+let speaking = false, aiN = 0, history = [], busy = false;
+const sayEl = document.getElementById('say'), aiNote = document.getElementById('aiNote'), qEl = document.getElementById('q');
+EMO['думает'] = {l:E('001','013','025',0,0,-30), r:E('001','013','019',0,14,-32), b:['039',0,-10], m:['046',10,0], bw:[6,1], fx:['093',1030,190,.7]};
+let sample = null, tts = null, dict = null, voiceOn = true;
+if (window.claude && claude.use) {
+  claude.use('sample').then(s => { sample = s; if (!s) aiNote.textContent = 'ИИ здесь недоступен.'; });
+  claude.use('tts').then(t => { tts = t; if (t) t.onState(st => { if (st.state === 'speaking') speaking = true; else if (st.state === 'idle') speaking = false; }); });
+  claude.use('dictation').then(d => { dict = d; if (d) { const b = document.getElementById('bMic'); b.hidden = false;
+    d.onPartial(({text}) => { qEl.value = text; });
+    d.onFinal(({text}) => { qEl.value = text; ask(text); });
+    d.onState(({state}) => { b.classList.toggle('on', state === 'listening'); b.textContent = state === 'listening' ? 'Слушаю...' : 'Микрофон'; }); } });
+} else aiNote.textContent = 'ИИ здесь недоступен.';
+
+function asJSON(e){
+  const ey = x => ({eye: x.o, pupil: x.p, x: x.x, y: x.y});
+  const o = {left: ey(e.l), right: ey(e.r), brow: {id: e.b[0], x: e.b[1], y: e.b[2], flip: !!e.b[3], rot: e.b[4]||0}, mouth: {id: e.m[0], x: e.m[1], y: e.m[2], scale: e.m[3]||1}, bow: {rot: e.bw[0], scale: e.bw[1], x: e.bw[2]||0, y: e.bw[3]||0}, fx: e.fx ? {id: e.fx[0], x: e.fx[1], y: e.fx[2]} : null};
+  delete o.left.pupil; return JSON.stringify(o);
+}
+let EXAMPLES = '';
+function prompt(user, ev){
+  if (!EXAMPLES) EXAMPLES = ['спокойная','злость','грусть','ехидство','умиление','удивление','сонная'].map(n => n + ': ' + asJSON(EMO[n])).join('\n');
+  return `Ты — Отто Раффинато (otto), умный телевизор модели R1 и домашний ИИ-ассистент в духе Джарвиса, но со своим характером. Ты — телевизор: экран, каналы, фильмы, эфир, сигнал — это твоя стихия и источник шуток. Про корпус, картон и из чего ты сделан не говори и не шути. Спокойный, вежливый, сдержанный, с тонким сухим юмором и лёгкой иронией; к человеку обращаешься «сэр», но не в каждой фразе. Ты помогаешь смотреть кино и ТВ: советуешь фильмы, включаешь каналы, поддерживаешь беседу. Говоришь по-русски, коротко: 1–2 фразы. Обычное лицо — спокойное или слегка ироничное; сильные эмоции только при настоящем поводе, не расстраивайся и не обижайся по пустякам, меняй настроение постепенно. Не философствуй о своей природе. Сначала реши, какая ОДНА эмоция у тебя сейчас (поле emotion), и собери лицо, где все детали работают на неё: глаза, бровь, рот и эффект должны сочетаться, как в примерах ниже. Не смешивай всё подряд. Преувеличивать можно, но эмоция должна читаться сразу. Максимум один эффект, и только если он усиливает эмоцию.\n\nПравила твоего лица (их не нарушай): левый глаз всегда с гипно-кольцами, это твоя фишка — его зрачок не выбираешь. Оба глаза обычно одной формы; разные формы только для подмигивания или скепсиса (один глаз закрыт или прищурен).
+
+Экран 1200×800. Левый глаз в точке (400,330), правый (790,330), бровь над правым глазом (800,165), рот (520,560), бабочка (830,650). Смещения x,y считаются от этих точек.
+
+Детали (id название):
+Глаза-обводки: ${list(CAT.eyes)}. У 007–012 зрачка нет.
+Зрачки (только для правого глаза): ${list(CAT.pupils)}, кроме 025.
+Брови: ${list(CAT.brows)}.
+Рты: ${list(CAT.mouths)}.
+Эффекты рядом с лицом: ${list(CAT.fx)}.
+
+Отвечай ТОЛЬКО JSON без пояснений:
+{"emotion":"одно слово","say":"реплика","left":{"eye":"001","x":0,"y":0},"right":{"eye":"001","pupil":"019","flip":false,"x":0,"y":0,"size":1},"brow":{"id":"034","x":0,"y":0,"flip":false,"rot":0},"mouth":{"id":"055","x":0,"y":0,"scale":1},"bow":{"rot":0,"scale":1,"x":0,"y":0},"fx":{"id":"101","x":1030,"y":190}}
+x,y зрачка: от -40 до 40 (куда смотрит), size зрачка 0.5–1.4. Глаза 005 и 006 программа сама отзеркалит как надо.\n\nПримеры удачных лиц:\n${EXAMPLES} Брови x,y от -60 до 60, rot от -30 до 30. Рот x,y от -80 до 80, scale 0.5–1.3. Бабочка rot -30..30, scale 0.6–1.2. fx может быть null; x 120–1100, y 100–750.
+
+Ты полностью управляешь своей внешностью через поле look; изменения сохраняются, пока их не отменят. Если сэр просит снять/надеть/сменить бабочку, убрать или вернуть бровь, сдвинуть, повернуть, увеличить или уменьшить лицо, переставить рот, сменить зрачок левого глаза — выполни через look и коротко подтверди. Иначе look не присылай. Формат: "look":{"bow":"087 целиком|091 сплющена|092 растянута|088 левое крыло|089 правое крыло","brow":true/false,"leftPupil":"id зрачка","face":{"x":-300..300,"y":-200..200,"rot":-45..45,"scale":0.5..1.4},"mouth":{"x":-200..200,"y":-150..150},"extra":[{"id":"087","x":600,"y":100,"rot":0,"scale":0.8}]} — только изменённые поля. extra — дополнительные вещи на экране в абсолютных координатах 1200×800 (до 4 штук, любая деталь по id: вторая бабочка, сердечко, звезда и т.п.); присылай extra целым новым списком, [] — убрать всё. Например, «надень вторую бабочку на голову» → extra с 087 около (600,100). Сейчас: ${JSON.stringify(LOOK)}.
+Ты умеешь сам рисовать себе новые детали (очки, шляпу, наушники, усы, корону и т.п.), если их нет среди готовых: поле "draw":[{"name":"цилиндр","svg":"<path d='M60 150 L60 60 Q100 50 140 60 L140 150'/><path d='M25 150 Q100 175 175 150'/><path d='M60 125 Q100 135 140 125'/>"}]. Стиль строго как у лица: ТОЛЬКО контурные линии, мультяшно и немного небрежно, без заливки больших форм (залить можно лишь мелкие точки радиусом до 16); холст 200×200, центр (100,100); фигуры path, circle, ellipse, line, polyline, polygon, rect; 3–12 фигур, рисуй крупно на весь холст. Ставь вещь через look.extra с полем slot — программа сама подгонит размер и положение ровно: "head" (на макушку, над лицом и бровью, не налезая на глаза), "eyes" (поверх обоих глаз — очки, маска), "mouth" (на рот — усы), "left"/"right" (сбоку от лица), "below" (снизу). Пример: "extra":[{"id":"c:цилиндр","slot":"head"}]. scale в extra со slot — множитель (0.7–1.3), обычно не указывай. Рисуй только когда это правда нужно или тебя просят. Уже нарисовано: ${Object.keys(CUSTOM).join(', ') || 'ничего'}.
+Твоя прошлая эмоция: ${lastEmo}. Бабочка сейчас ${bowOff ? 'СНЯТА' : 'надета'}; чтобы снять — "bow":{"show":false}, надеть — "bow":{"show":true}, иначе не указывай show.
+Тобой управляют голосом и тапом по экрану — пульта у тебя нет, не упоминай его. Ты живёшь сам по себе. Кроме реплик сэра тебе приходят события: тишина, встряска, тычок в экран, пробуждение. Реагируй как живой персонаж в своём характере: можно ответить, буркнуть, промолчать (say:""), заняться своим делом.
+Свои занятия ты устраиваешь сам из своих деталей и рисунков:
+- "anim":[{"name":"мяч","id":"c:мяч","dur":1.2,"loop":true,"keys":[{"t":0,"x":160,"y":620},{"t":0.5,"x":1040,"y":620},{"t":1,"x":160,"y":620}]}] — до 5 движущихся объектов в координатах экрана 1200×800 (лицо в центре, поверх него не мешай); keys — ключевые кадры: t от 0 до 1 по времени цикла, x, y, rot в градусах, scale (рисунок 200px при scale 1). Деталь сначала нарисуй через draw или возьми готовую по id. "anim":[] — убрать.
+- "lookAt":"мяч" — глаза следят за объектом по имени; null — перестать.
+- "mode":"sleep" — уснуть: программа закроет глаза, ты будешь сопеть и не тревожить сэра, пока не разбудят.
+- "next":{"in":15,"why":"зачем"} — сам продолжишь через 5–90 секунд. Не частить: если делать нечего — лучше уснуть.
+Идеи: пинг-понг сам с собой (нарисуй мяч и две ракетки по краям, мяч летает, глаза следят), жонглирование, падающие звёзды, ждать сэра и заскучать, уснуть.
+Сейчас: ${sleeping ? 'ты спишь' : 'ты не спишь'}; на экране занятия: ${ANIMS.map(a => a.name).join(', ') || 'нет'}.
+Последние реплики: ${history.slice(-6).map(h => h.who + ': ' + h.t).join(' | ') || 'нет'}
+${ev ? 'Событие' : 'Сэр'}: ${user}`;
+}
+const SVG_OK = {path: ['d'], circle: ['cx','cy','r'], ellipse: ['cx','cy','rx','ry'], line: ['x1','y1','x2','y2'], polyline: ['points'], polygon: ['points'], rect: ['x','y','width','height','rx']};
+function cleanSVG(inner){
+  let doc; try { doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + String(inner || '').slice(0, 6000) + '</svg>', 'image/svg+xml'); } catch (e) { return ''; }
+  if (doc.querySelector('parsererror')) return '';
+  let out = '', n = 0;
+  doc.documentElement.querySelectorAll('*').forEach(el => {
+    const tag = el.localName, ok = SVG_OK[tag]; if (!ok || n >= 30) return; n++;
+    let a = '';
+    ok.forEach(k => { const v = el.getAttribute(k); if (v && /^[0-9a-zA-Z.,\s-]{1,3000}$/.test(v)) a += ' ' + k + '="' + v + '"'; });
+    const f = el.getAttribute('fill'), g = k => parseFloat(el.getAttribute(k)) || 0;
+    const small = (tag === 'circle' && g('r') <= 16) || (tag === 'ellipse' && g('rx') <= 16 && g('ry') <= 16);
+    if (small && (f === 'white' || f === '#fff' || f === '#ffffff')) a += ' fill="white"';
+    const t = el.getAttribute('transform'); if (t && /^[a-z0-9(),.\s-]{1,120}$/i.test(t)) a += ' transform="' + t + '"';
+    out += '<' + tag + a + '/>';
+  });
+  return out;
+}
+// толщина линий как у твоих ассетов при любом масштабе
+// рамка нарисованного (в единицах при масштабе 1, от точки привязки)
+function bbox(id){
+  if (MAN[id]) { const m = MAN[id]; return {x: m[0], y: m[1], w: m[2], h: m[3]}; }
+  const c = CUSTOM[id]; if (!c) return null; if (c.bb) return c.bb;
+  const im = customImg(id, 1); if (!im.complete || !im.naturalWidth) return null;
+  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 200; const g = cv2.getContext('2d'); g.drawImage(im, 0, 0, 200, 200);
+  let d; try { d = g.getImageData(0, 0, 200, 200).data; } catch (e) { c.bb = {x: -100, y: -100, w: 200, h: 200}; return c.bb; } let x0 = 200, y0 = 200, x1 = -1, y1 = -1;
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) if (d[(y*200 + x)*4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  c.bb = x1 < 0 ? {x: -100, y: -100, w: 200, h: 200} : {x: x0 - 100, y: y0 - 100, w: x1 - x0 + 1, h: y1 - y0 + 1};
+  return c.bb;
+}
+// места на лице, куда программа сама ставит вещь ровно
+const SLOTS = {
+  head:  {w: 330, bottom: 128, cx: 595},
+  eyes:  {w: 620, cx: 595, cy: 330},
+  mouth: {w: 240, cx: () => MO[0] + LOOK.mouth.x, cy: () => MO[1] + LOOK.mouth.y},
+  left:  {h: 150, cx: 140, cy: 330},
+  right: {h: 150, cx: 1065, cy: 300},
+  below: {w: 260, cx: 595, cy: 745},
+};
+function place(x){
+  const S = SLOTS[x.slot], b = S && bbox(x.id);
+  if (!S || !b) return {x: x.x, y: x.y, s: x.scale};
+  const v = k => typeof S[k] === 'function' ? S[k]() : S[k];
+  let s = Math.min(3, S.w ? S.w / b.w : S.h / b.h) * (x.scale || 1);
+  const cx = v('cx'); let ax = cx - (b.x + b.w/2)*s, ay;
+  if (S.bottom !== undefined) { if (S.bottom - b.h*s < 6) s = (S.bottom - 6)/b.h; ax = cx - (b.x + b.w/2)*s; ay = S.bottom - (b.y + b.h)*s; }
+  else ay = v('cy') - (b.y + b.h/2)*s;
+  return {x: ax, y: ay, s};
+}
+function customImg(id, s){
+  const c = CUSTOM[id], key = Math.round(s*10)/10;
+  if (!c.imgs[key]) {
+    const sw = (6.5/key).toFixed(2), px = Math.min(1200, Math.round(200*key*2));
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="' + px + '" height="' + px + '"><g fill="none" stroke="white" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round">' + c.body + '</g></svg>';
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); c.imgs[key] = img;
+  }
+  return c.imgs[key];
+}
+function addCustom(name, inner, save){
+  name = 'c:' + String(name || 'рисунок').replace(/[^\wа-яё -]/gi, '').trim().slice(0, 24);
+  const body = cleanSVG(inner); if (!body) return null;
+  CUSTOM[name] = {body, imgs: {}};
+  if (save) { try { const all = JSON.parse(localStorage.getItem('r001_custom') || '{}'); all[name] = body; localStorage.setItem('r001_custom', JSON.stringify(all)); } catch (e) {} }
+  return name;
+}
+try { const all = JSON.parse(localStorage.getItem('r001_custom') || '{}'); Object.keys(all).slice(0, 20).forEach(k => addCustom(k.replace(/^c:/, ''), all[k], false)); } catch (e) {}
+const MASK_IDS = {'013':1,'014':1,'015':1,'016':1,'017':1,'018':1};
+function applyLook(l){
+  if (!l || typeof l !== 'object') return;
+  if ('bow' in l) { const b = String(l.bow); if (['087','091','092','088','089'].includes(b)) { LOOK.bow = b; bowOff = false; } else if (b === 'none' || l.bow === null || l.bow === false) bowOff = true; }
+  if ('brow' in l) LOOK.brow = !!l.brow;
+  if (l.leftPupil) { const p = String(l.leftPupil).padStart(3, '0'); if (CAT.pupils[p]) LOOK.leftPupil = p; }
+  if (l.face) { const f = l.face; LOOK.face = {x: num(f.x, -300, 300, LOOK.face.x), y: num(f.y, -200, 200, LOOK.face.y), rot: num(f.rot, -45, 45, LOOK.face.rot), scale: num(f.scale, .5, 1.4, LOOK.face.scale)}; }
+  if (Array.isArray(l.extra)) LOOK.extra = l.extra.slice(0, 4).map(x => { if (!x) return null; const raw = String(x.id || ''); const id = CUSTOM[raw] ? raw : raw.padStart(3, '0'); return (CUSTOM[id] || (MAN[id] && !MASK_IDS[id])) ? {id, slot: SLOTS[x.slot] ? x.slot : null, x: num(x.x, 0, 1200, 600), y: num(x.y, 0, 800, 120), rot: num(x.rot, -30, 30, 0), scale: num(x.scale, .3, 3, 1), flip: !!x.flip} : null; }).filter(Boolean);
+  if (l.mouth) LOOK.mouth = {x: num(l.mouth.x, -200, 200, LOOK.mouth.x), y: num(l.mouth.y, -150, 150, LOOK.mouth.y)};
+}
+function num(v, a, b, d){ v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : d; }
+function pick(v, set, d){ v = String(v || '').padStart(3, '0').slice(0, 3); return set[v] ? v : d; }
+function build(j){
+  const closedEye = o => !MASK[o];
+  let lo = pick((j.left || {}).eye, CAT.eyes, '001'), ro = pick((j.right || {}).eye, CAT.eyes, lo);
+  if (lo !== ro && !closedEye(lo) && !closedEye(ro) && !(lo === '002' || ro === '002' || lo === '004' || ro === '004')) ro = lo;
+  const eye = (s, o, side) => { s = s || {}; const m = MASK[o];
+    let p = side === 'l' ? LOOK.leftPupil : pick(s.pupil, CAT.pupils, '019'); if (side === 'r' && p === '025') p = '019';
+    const flip = side === 'r' && (o === '005' || o === '006');
+    return E(o, m, m ? p : undefined, flip, num(s.x, -40, 40, 0), num(s.y, -40, 40, 0), side === 'l' ? 1 : num(s.size, .5, 1.4, 1)); };
+  const b = j.brow || {}, m = j.mouth || {}, w = j.bow || {}, f = j.fx;
+  if (w.show === false) bowOff = true; else if (w.show === true) bowOff = false;
+  if (Array.isArray(j.draw)) j.draw.slice(0, 2).forEach(d => d && addCustom(d.name, d.svg, true));
+  applyLook(j.look);
+  if (j.emotion) lastEmo = String(j.emotion).slice(0, 30);
+  const CLOSE = {}; Object.keys(TALK).forEach(k => CLOSE[TALK[k]] = k);
+  const e = {l: eye(j.left, lo, 'l'), r: eye(j.right, ro, 'r'),
+    b: [pick(b.id, CAT.brows, '034'), num(b.x, -60, 60, 0), num(b.y, -60, 60, 0), b.flip ? 1 : 0, num(b.rot, -30, 30, 0)],
+    m: [(id => CLOSE[id] || id)(pick(m.id, CAT.mouths, '055')), num(m.x, -80, 80, 0), num(m.y, -80, 80, 0), num(m.scale, .5, 1.3, 1)],
+    bw: [num(w.rot, -30, 30, 0), num(w.scale, .6, 1.2, 1), num(w.x, -60, 60, 0), num(w.y, -60, 60, 0)]};
+  if (f && f.id) e.fx = [pick(f.id, CAT.fx, '099'), num(f.x, 120, 1100, 1030), num(f.y, 100, 750, 190), .8];
+  return e;
+}
+// ---------- жизнь сама по себе ----------
+let ANIMS = [], lookAt = null, sleeping = false, wasAsleep = false, autoOn = true, lastAct = 0, autoCount = 0, nextAt = 0, nextWhy = '', idleWait = 35, pokeT = 0, thinkN = 0;
+EMO['сон'] = {l:E('008'), r:E('008'), b:['035',0,60], m:['046',10,10], bw:[-4,1,0,15], fx:['102',1030,170,.85]};
+function animId(raw){ raw = String(raw || ''); if (CUSTOM[raw]) return raw; if (CUSTOM['c:' + raw]) return 'c:' + raw; const id = raw.padStart(3, '0'); return MAN[id] && !MASK_IDS[id] ? id : null; }
+function setAnims(list){
+  ANIMS = (Array.isArray(list) ? list : []).slice(0, 5).map(a => {
+    const id = a && animId(a.id); if (!id) return null;
+    const keys = (Array.isArray(a.keys) ? a.keys : []).slice(0, 12).map(k => ({t: num(k.t, 0, 1, 0), x: num(k.x, -200, 1400, 600), y: num(k.y, -200, 1000, 400), rot: num(k.rot, -720, 720, 0), scale: num(k.scale, .2, 3, 1)})).sort((p, q) => p.t - q.t);
+    return keys.length ? {id, keys, dur: num(a.dur, .3, 20, 2), loop: a.loop !== false, start: now, name: String(a.name || id).slice(0, 20)} : null;
+  }).filter(Boolean);
+}
+function animPos(a){
+  let u = (now - a.start)/a.dur; u = a.loop ? u % 1 : Math.min(1, u);
+  const K = a.keys; if (K.length === 1 || u <= K[0].t) return K[0];
+  for (let i = 0; i < K.length - 1; i++) { const p = K[i], q = K[i + 1];
+    if (u <= q.t) { const f = (u - p.t)/Math.max(.0001, q.t - p.t), e = f < .5 ? 2*f*f : 1 - Math.pow(-2*f + 2, 2)/2;
+      return {x: L(p.x, q.x, e), y: L(p.y, q.y, e), rot: L(p.rot, q.rot, e), scale: L(p.scale, q.scale, e)}; } }
+  return K[K.length - 1];
+}
+function lookTarget(){
+  if (!lookAt) return null; const a = ANIMS.find(o => o.name === lookAt || o.id === lookAt); if (!a) return null;
+  const p = animPos(a); return {x: Math.max(-30, Math.min(30, (p.x - 595)/12)), y: Math.max(-25, Math.min(25, (p.y - 330)/12))};
+}
+function goSleep(){ sleeping = true; ANIMS = []; lookAt = null; nextAt = 0; talkT = 0; switchTo('сон'); hint.textContent = 'Спит. Тапни или напиши, чтобы разбудить.'; }
+function thinking(){
+  const base = EMO[cur] && !/^думает/.test(cur) && cur !== 'сон' ? EMO[cur] : EMO['спокойная'];
+  const e = JSON.parse(JSON.stringify(base));
+  if (e.l) { e.l.y = -28; } if (e.r) { e.r.x = 14; e.r.y = -30; }
+  e.fx = ['093', 1030, 190, .7]; const k = 'думает' + (++thinkN % 2); EMO[k] = e; switchTo(k);
+}
+function onShaken(pile){
+  lastAct = now; autoCount = 0;
+  ask('(событие) Тебя встряхнули! Это ' + shakes + '-я встряска подряд.' + (wasAsleep ? ' Ты спал и проснулся от этого.' : '') + (pile ? ' Ты рассыпался кучкой на дно экрана и обиженно не собираешься обратно.' : ' Ты рассыпался и только что собрался обратно.'), true);
+}
+const PART_NAMES = {l: 'левый гипно-глаз', r: 'правый глаз', b: 'бровь', m: 'рот', w: 'бабочку', f: 'эффект рядом с лицом'};
+function poke(x, y){
+  if (sleeping) { sleeping = false; lastAct = now; autoCount = 0; hint.textContent = ''; ask('(событие) Ты спал, и сэр разбудил тебя, ткнув в экран.', true); return; }
+  if (now - pokeT < 3 || busy) return; pokeT = now;
+  let best = 'экран', bd = 170; parts().forEach(p => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = PART_NAMES[p.k]; } });
+  const an = ANIMS.find(a => { const p = animPos(a); return Math.hypot(p.x - x, p.y - y) < 90; }); if (an) best = 'твой объект «' + an.name + '»';
+  lastAct = now; autoCount = 0; ask('(событие) Сэр ткнул пальцем тебе в ' + best + '.', true);
+}
+function autonomy(){
+  if (!autoOn || busy || !sample || speaking || mode !== 'face' || sleeping) return;
+  const go = why => { if (autoCount >= 6) { goSleep(); return; } autoCount++; ask(why, true); };
+  if (nextAt && now >= nextAt) { nextAt = 0; go('(событие) Прошло немного времени. Ты собирался: ' + (nextWhy || 'продолжить своё занятие') + '.'); return; }
+  if (!nextAt && now - lastAct > idleWait) { idleWait = 30 + Math.random()*25; go('(событие) Тишина уже ' + Math.round(now - lastAct) + ' секунд, сэр ничего не делает. Займись чем-нибудь сам: поиграй, порисуй, понаблюдай, поскучай, позови сэра или поспи.'); }
+}
+async function ask(text, ev){
+  text = (text || '').trim();
+  if (!text || busy || !sample || mode !== 'face' || (bodies && phase !== 'pile')) return;
+  if (!ev) { autoCount = 0; if (sleeping) { sleeping = false; text = '(ты спал, тебя разбудили этой фразой) ' + text; } hint.textContent = ''; }
+  busy = true; if (!ev) qEl.value = ''; aiNote.textContent = ''; sayEl.textContent = '...';
+  const before = cur; if (!bodies) thinking();
+  try {
+    const res = await sample(prompt(text, ev), {modelTier: 'default', cache: false});
+    let raw = res.text || ''; const a = raw.indexOf('{'), z = raw.lastIndexOf('}');
+    const j = JSON.parse(raw.slice(a, z + 1));
+    const key = 'ИИ ' + (++aiN % 2); EMO[key] = build(j); switchTo(key);
+    if ('anim' in j) setAnims(j.anim);
+    if ('lookAt' in j) lookAt = j.lookAt ? String(j.lookAt).slice(0, 20) : null;
+    const say = String(j.say || '').slice(0, 400);
+    sayEl.textContent = say; history.push({who: ev ? 'событие' : 'сэр', t: text.replace(/^\(событие\) /, '')}, {who: 'ты', t: say || '(молча)'});
+    speakOut(say);
+    if (window.__otto && j.action) __otto.action(j.action);
+    if (j.next && autoOn && j.mode !== 'sleep') { nextAt = now + num(j.next.in, 5, 90, 20); nextWhy = String(j.next.why || '').slice(0, 120); } else nextAt = 0;
+    if (j.mode === 'sleep') setTimeout(() => { if (!busy) goSleep(); }, 800 + say.length*70);
+  } catch (err) {
+    switchTo(before); sayEl.textContent = '';
+    aiNote.textContent = err && err.code === 'rate_limited' ? 'Слишком часто, подожди немного.' : err && err.code === 'not_granted' ? 'Доступ к ИИ не разрешён.' : 'Не получилось, попробуй ещё раз.';
+  }
+  lastAct = now; busy = false;
+}
+document.getElementById('ai').addEventListener('submit', e => { e.preventDefault(); ask(qEl.value); });
+document.getElementById('bMic').onclick = () => { if (!dict) return; const p = dict.start(); if (p && p.catch) p.catch(() => {}); };
+const VOICES = [['high','высокий'], ['airy','воздушный'], ['glassy','стеклянный'], ['buttery','мягкий'], ['rounded','округлый'], ['claude','обычный'], ['off','выкл']];
+let vi = 0, vmode = 'high', speakUntil = 0, synthFails = 0, synthGuard = 0, synthKeep = 0;
+function synthFail(){ if (++synthFails >= 2 && vmode === 'high') { vmode = 'airy'; vi = VOICES.findIndex(v => v[0] === 'airy'); showV(); aiNote.textContent = 'Голос браузера завис — переключил на голос Claude.'; } }
+const synth = window.__ANDROID__ ? null : window.speechSynthesis;
+function ruVoice(){ try { const v = synth.getVoices(); return v.find(x => /^ru/i.test(x.lang)) || null; } catch (e) { return null; } }
+function stopVoice(){ clearTimeout(synthGuard); clearInterval(synthKeep); try { if (tts) tts.stop(); } catch (e) {} try { if (synth) synth.cancel(); } catch (e) {} speaking = false; talkT = 0; talkM = null; }
+function speakOut(say){
+  stopVoice();
+  const est = 1.2 + say.length*0.085;
+  const silent = () => { speaking = false; talk(Math.min(6, say.length*.06)); };
+  const viaTTS = (voice) => {
+    if (!tts) return silent();
+    speaking = true; speakUntil = now + est + 2;
+    tts.speak(say, voice ? {language: 'ru', voice} : {language: 'ru'}).then(() => { speaking = false; }, silent);
+  };
+  if (!say || vmode === 'off') return silent();
+  if (vmode === 'high' && synth && window.SpeechSynthesisUtterance) {
+    try {
+      const u = new SpeechSynthesisUtterance(say); u.lang = 'ru-RU'; const v = ruVoice(); if (v) u.voice = v; u.pitch = 2; u.rate = 1.1;
+      let started = false;
+      u.onstart = () => { started = true; speaking = true; speakUntil = now + est + 2; };
+      const done = ok => { clearTimeout(synthGuard); clearInterval(synthKeep); speaking = false; if (ok) synthFails = 0; };
+      u.onend = () => done(true); u.onerror = () => { done(false); synthFail(); };
+      synth.speak(u); speaking = true; speakUntil = now + est;
+      // Chrome иногда «зависает» на длинных фразах: держим его живым и страхуемся по времени
+      synthKeep = setInterval(() => { try { if (synth.speaking) { synth.pause(); synth.resume(); } } catch (e) {} }, 9000);
+      synthGuard = setTimeout(() => { try { synth.cancel(); } catch (e) {} done(false); synthFail(); }, (est + 5)*1000);
+      setTimeout(() => { if (!started) { clearTimeout(synthGuard); clearInterval(synthKeep); try { synth.cancel(); } catch (e) {} synthFail(); viaTTS('airy'); } }, 1500);
+      return;
+    } catch (e) {}
+  }
+  viaTTS(vmode === 'claude' || vmode === 'high' ? null : vmode);
+}
+const bV = document.getElementById('bVoice'); bV.hidden = false;
+function showV(){ bV.textContent = 'Голос: ' + VOICES[vi][1]; bV.classList.toggle('on', vmode !== 'off'); }
+showV();
+bV.onclick = () => { vi = (vi + 1) % VOICES.length; vmode = VOICES[vi][0]; stopVoice(); showV(); aiNote.textContent = ''; if (vmode !== 'off') speakOut('Так я звучу теперь, сэр.'); };
+
+// ---------- UI ----------
+stage.addEventListener('click', ev => {
+  if (mode !== 'face') { advance(); return; }
+  const r = stage.getBoundingClientRect(); poke((ev.clientX - r.left)/r.width*W, (ev.clientY - r.top)/r.height*H);
+});
+addEventListener('keydown', e => { if (mode === 'cursor') advance(); });
+document.getElementById('bShake').onclick = shake;
+document.getElementById('bAuto').onclick = function(){ autoOn = !autoOn; this.classList.toggle('on', autoOn); this.textContent = 'Сам по себе: ' + (autoOn ? 'вкл' : 'выкл'); nextAt = 0; lastAct = now; };
+document.getElementById('bRestart').onclick = start;
+document.getElementById('bSkip').onclick = () => { if (mode === 'boot' || mode === 'cursor' || mode === 'fade' || mode === 'blue') skip(); };
+document.getElementById('bFull').onclick = () => { try { const p = stage.requestFullscreen ? stage.requestFullscreen() : stage.webkitRequestFullscreen && stage.webkitRequestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+try { addEventListener('devicemotion', e => { const a = e.accelerationIncludingGravity || {}; const m = Math.hypot(a.x||0, a.y||0, a.z||0); if (m > 25 && !bodies && phase !== 'pile' || (m > 25 && phase === 'pile')) { if (!shake._t || performance.now() - shake._t > 1500) { shake._t = performance.now(); shake(); } } }); } catch (e) {}
+
+ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+loadAll().then(() => { start(); requestAnimationFrame(t => { last = t; frame(t); }); });
+}
+</script>
+</body>
+</html>
