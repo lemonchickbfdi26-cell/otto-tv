@@ -161,6 +161,13 @@
         }
         if (best && /(включи|поставь|покажи|открой|хочу|давай|переключи)/.test(t)) { O.later(function () { A.action('url', bestUrl); }); return 'включить «' + best + '»'; }
       } catch (e) {}
+      if ((m = t.match(/ (?:включи|поставь|переключи(?:сь)? на) (?:канал |телеканал )?(.+)/)) && !/(ютуб|youtube|музык|песн|свет|звук|громк|микрофон|кион|kion)/.test(t)) {
+        var cq = m[1].trim();
+        if (/^(канал|телеканал|тв|телевизор|кион)/.test(m[1]) || cq.split(' ').length <= 3) {
+          O.later(function () { A.action('app', 'KION'); showErr('«' + cq + '» нет в моём списке каналов — открыл KION. В панели: «Загрузить каналы KION».'); });
+          return 'открыть KION — канала «' + cq + '» нет в списке';
+        }
+      }
       if (/(кион|kion|кинотеатр|посмотреть (фильм|кино|сериал)|хочу (фильм|кино|сериал))/.test(t)) {
         O.later(function () { A.action('app', 'KION'); }); return 'открыть KION';
       }
@@ -169,16 +176,32 @@
       }
       return null;
     },
+    // ищем канал по звучанию среди загруженных из KION; null — не нашли
+    findChannel: function (q) {
+      try {
+        var ch = JSON.parse(A.channels()), qq = snd(q).split(' ').filter(Boolean), best = null, bs = 0;
+        for (var r in ch) {
+          var ck = snd(r), cn = ck.split(' ').length, sc = 0;
+          for (var w = Math.max(1, cn - 1); w <= cn + 1; w++)
+            for (var i = 0; i + w <= qq.length; i++) sc = Math.max(sc, dice(ck, qq.slice(i, i + w).join(' ')));
+          if (sc > bs) { bs = sc; best = r; }
+        }
+        return bs >= 0.62 ? { name: best, url: ch[best] } : null;
+      } catch (e) { return null; }
+    },
     action: function (a) {
       if (!a || typeof a !== 'object' || !a['do']) return;
-      if (a['do'] === 'app' || a['do'] === 'channel') {
-        try {
-          var ch = JSON.parse(A.channels()), q = String(a.arg || '').toLowerCase().replace(/ё/g, 'е').trim();
-          for (var n in ch) if (q && (n === q || n.indexOf(q) === 0 && q.length >= 3 || q.indexOf(n) >= 0 && n.length >= 3)) { A.action('url', ch[n]); return; }
-        } catch (e) {}
+      var d = String(a['do']), arg = String(a.arg || ''), u = nrm(window.__lastUser || '');
+      // модель любит гуглить каналы: YouTube и поиск — только если сэр сам их назвал
+      if (d === 'youtube' && !/(ютуб|youtube|ролик|видос|клип)/.test(u)) d = 'channel';
+      if (d === 'web' && !/(найди|поищи|интернет|гугл|загугли|яндекс|узнай)/.test(u)) d = 'channel';
+      if (d === 'app' || d === 'channel') {
+        var c = O.findChannel(arg) || O.findChannel(u);
+        if (c) { A.action('url', c.url); return; }
+        if (d === 'channel') { A.action('app', 'KION'); showErr('Канала «' + arg + '» нет в списке — открыл KION. Нажми в панели «Загрузить каналы KION».'); return; }
       }
-      var r = A.action(String(a['do']), String(a.arg || ''));
-      if (r === 'notfound') showErr('Не нашёл приложение «' + a.arg + '».');
+      var r = A.action(d, arg);
+      if (r === 'notfound') showErr('Не нашёл приложение «' + arg + '».');
     }
   };
 
