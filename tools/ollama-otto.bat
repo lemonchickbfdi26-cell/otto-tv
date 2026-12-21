@@ -24,7 +24,12 @@ setx OLLAMA_CONTEXT_LENGTH 8192 >nul
 set OLLAMA_MODELS=%MODELS%
 set OLLAMA_HOST=0.0.0.0
 set OLLAMA_CONTEXT_LENGTH=8192
-start "" /min ollama serve
+rem Запускаем Ollama без окна консоли: если кликнуть в консоль, Windows ставит её на паузу и мозг Отто зависает
+if exist "%LOCALAPPDATA%\Programs\Ollama\ollama app.exe" (
+  start "" "%LOCALAPPDATA%\Programs\Ollama\ollama app.exe"
+) else (
+  start "" /min ollama serve
+)
 timeout /t 3 >nul
 echo Скачиваю модель qwen3.5:4b (около 3.4 ГБ, один раз; недокачанное продолжится)...
 ollama pull qwen3.5:4b
@@ -36,5 +41,5 @@ for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4"') do (
 echo ============================================================
 echo Ноутбук и планшет должны быть в одной сети Wi-Fi.
 echo Если Windows спросит про брандмауэр - нажми "Разрешить".
-echo Это окно можно закрыть - Ollama продолжит работать.
+echo Это окно можно закрыть - Ollama работает в фоне (значок ламы у часов).
 pause
