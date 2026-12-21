@@ -30,15 +30,18 @@ final class AiClient {
         boolean hasGiga = !giga.isEmpty(), hasGroq = !groq.isEmpty(), hasBackup = hasGiga || hasGroq;
         StringBuilder errs = new StringBuilder();
         // {адрес, модель, имя}: Z.ai быстрый → GigaChat без очереди → запасные
-        String[][] chain = {
-                {ZAI, "glm-4.5-flash", "GLM-4.5"},
-                {GROQ, "moonshotai/kimi-k2-instruct-0905", "Groq Kimi"},
-                {GROQ, "llama-3.3-70b-versatile", "Groq Llama"},
-                {GIGA, "GigaChat-2-Max", "GigaChat Max"},
-                {GIGA, "GigaChat-2", "GigaChat Lite"},
-                {ZAI, "glm-4.7-flash", "GLM-4.7"},
-                {POLL, "openai", "Pollinations"}
-        };
+        java.util.List<String[]> list = new java.util.ArrayList<>();
+        list.add(new String[]{ZAI, "glm-4.5-flash", "GLM-4.5"});
+        if (hasGroq) {
+            java.util.List<String> gm = groqModels(groq);
+            if (gm.isEmpty()) errs.append("Groq: не дал список моделей (ключ? VPN?); ");
+            for (String m : gm) list.add(new String[]{GROQ, m, "Groq " + m.replaceAll("^.*/", "")});
+        }
+        list.add(new String[]{GIGA, "GigaChat-2-Max", "GigaChat Max"});
+        list.add(new String[]{GIGA, "GigaChat-2", "GigaChat Lite"});
+        list.add(new String[]{ZAI, "glm-4.7-flash", "GLM-4.7"});
+        list.add(new String[]{POLL, "openai", "Pollinations"});
+        String[][] chain = list.toArray(new String[0][]);
         boolean badKey = key.isEmpty(), badGiga = !hasGiga, badGroq = !hasGroq;
         for (String[] p : chain) {
             boolean zai = p[0].equals(ZAI), gc = p[0].equals(GIGA), gq = p[0].equals(GROQ);
@@ -59,6 +62,7 @@ final class AiClient {
                 errs.append(p[2]).append(": ").append(e.code).append(e.zaiCode.isEmpty() ? "" : "/" + e.zaiCode).append("; ");
                 if (zai && e.code == 401) badKey = true;
                 if (gq && (e.code == 401 || e.code == 403)) badGroq = true;
+                if (gq && e.code == 404) groqCache = null; // модель убрали — в следующий раз спросим список заново
                 if (gc && (e.code == 401 || e.code == 400 && p[1].equals("GigaChat-2"))) badGiga = true;
             } catch (Exception e) {
                 errs.append(p[2]).append(": ").append(e.getClass().getSimpleName()).append("; ");
@@ -69,6 +73,44 @@ final class AiClient {
         r.ok = false;
         r.error = key.isEmpty() && !hasBackup ? "нет ключей; " + errs : errs.toString();
         return r;
+    }
+
+    // ---------- Groq: какие модели есть прямо сейчас ----------
+    private static java.util.List<String> groqCache;
+    private static String groqCacheKey = "";
+    private static long groqCacheAt = 0;
+    private static final String[] GROQ_PREFER = {"kimi", "llama-4-maverick", "llama-3.3-70b", "llama-4", "qwen", "deepseek", "mistral", "gemma", "gpt-oss", "llama"};
+    private static final String[] GROQ_SKIP = {"whisper", "tts", "guard", "playai", "orpheus", "embed", "compound", "distil", "safeguard", "8b", "instant"};
+
+    static synchronized java.util.List<String> groqModels(String key) {
+        long now = System.currentTimeMillis();
+        if (groqCache != null && key.equals(groqCacheKey) && now - groqCacheAt < 6 * 3600000L) return groqCache;
+        java.util.List<String> all = new java.util.ArrayList<>();
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL("https://api.groq.com/openai/v1/models").openConnection();
+            h.setConnectTimeout(8000);
+            h.setReadTimeout(10000);
+            h.setRequestProperty("Authorization", "Bearer " + key);
+            int code = h.getResponseCode();
+            String text = readAll(code >= 400 ? h.getErrorStream() : h.getInputStream());
+            h.disconnect();
+            if (code < 400) {
+                JSONArray d = new JSONObject(text).getJSONArray("data");
+                for (int i = 0; i < d.length(); i++) {
+                    String id = d.getJSONObject(i).optString("id", "");
+                    String low = id.toLowerCase(java.util.Locale.ROOT);
+                    boolean skip = id.isEmpty();
+                    for (String k : GROQ_SKIP) if (low.contains(k)) skip = true;
+                    if (!skip) all.add(id);
+                }
+            }
+        } catch (Exception ignored) { }
+        java.util.List<String> best = new java.util.ArrayList<>();
+        for (String pref : GROQ_PREFER)
+            for (String id : all)
+                if (best.size() < 3 && !best.contains(id) && id.toLowerCase(java.util.Locale.ROOT).contains(pref)) best.add(id);
+        groqCache = best; groqCacheKey = key; groqCacheAt = now;
+        return best;
     }
 
     static final class HttpErr extends Exception {
@@ -98,7 +140,7 @@ final class AiClient {
 
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
-        h.setReadTimeout(zai ? 16000 : 20000);
+        h.setReadTimeout(zai ? 12000 : 20000);
         h.setRequestMethod("POST");
         h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
