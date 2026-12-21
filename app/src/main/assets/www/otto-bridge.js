@@ -101,7 +101,16 @@
       if (st === 'nonet') showErr('Распознавание речи без интернета не работает.');
       if (dictStateCb) dictStateCb({ state: st === 'listening' || st === 'hearing' ? 'listening' : 'idle' });
     },
-    _fg: function (v) { fg = v; },
+    _fg: function (v) {
+      if (!v) O._leftAt = Date.now();
+      else if (!fg && O._leftAt) {
+        var min = Math.round((Date.now() - O._leftAt) / 60000);
+        // сэр смотрел KION/YouTube — это нормально, не считаем это тишиной и не обижаемся
+        try { lastAct = now; nextAt = 0; } catch (e) {}
+        if (min >= 2) window.__away = min;
+      }
+      fg = v;
+    },
     _event: function (t) { if (finalCb) finalCb({ text: t }); },
     _overlay: function (on) {
       window.__ov = on; ovLast = Date.now();
