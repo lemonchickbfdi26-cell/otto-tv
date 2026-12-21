@@ -10,8 +10,8 @@ setx OLLAMA_HOST 0.0.0.0 >nul
 setx OLLAMA_CONTEXT_LENGTH 8192 >nul
 set OLLAMA_HOST=0.0.0.0
 set OLLAMA_CONTEXT_LENGTH=8192
-echo Скачиваю модель qwen2.5:7b (около 4.7 ГБ, один раз)...
-ollama pull qwen2.5:7b
+echo Скачиваю модель qwen3.5:4b (около 3.4 ГБ, один раз)...
+ollama pull qwen3.5:4b
 echo.
 echo Закрываю старый Ollama, если он запущен, и запускаю заново для домашней сети...
 taskkill /f /im "ollama app.exe" >nul 2>nul
@@ -21,7 +21,7 @@ timeout /t 3 >nul
 echo.
 echo ===== Впиши в Отто (панель - "Свой ИИ") одну из строк: =====
 for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4"') do (
-  for /f "tokens=* delims= " %%b in ("%%a") do echo   %%b:11434 qwen2.5:7b
+  for /f "tokens=* delims= " %%b in ("%%a") do echo   %%b:11434 qwen3.5:4b
 )
 echo ============================================================
 echo Ноутбук и планшет должны быть в одной сети Wi-Fi.

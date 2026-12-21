@@ -4,25 +4,20 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Environment;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
 
-/** Где искать ключ Z.ai: R001/key.txt на памяти устройства, папка приложения, настройки. */
+/** Где взять адрес своего ИИ: панель (в приоритете) или файл R001/local.txt. */
 final class Keys {
     static final String DIR = "R001";
+    static final String DEFAULT_MODEL = "qwen3.5:4b";
 
-    static File mainFile() {
-        return new File(new File(Environment.getExternalStorageDirectory(), DIR), "key.txt");
+    static File localFile() {
+        return new File(new File(Environment.getExternalStorageDirectory(), DIR), "local.txt");
     }
-
-    static String clean(String s) {
-        return s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "");
-    }
-
-    static String read(File f) { return clean(raw(f)); }
 
     static String raw(File f) {
         try {
@@ -36,52 +31,17 @@ final class Keys {
         } catch (Exception e) { return ""; }
     }
 
-    static String zaiKey(Context c) {
-        String k = read(mainFile());
-        if (k.isEmpty()) {
-            File own = c.getExternalFilesDir(null);
-            if (own != null) k = read(new File(own, "key.txt"));
-        }
-        if (k.isEmpty()) k = prefs(c).getString("key", "");
-        return k;
-    }
-
-    /** Ключ авторизации GigaChat (base64): R001/giga.txt, папка приложения или настройки. */
-    static String gigaKey(Context c) {
-        String k = cleanB64(raw(new File(new File(Environment.getExternalStorageDirectory(), DIR), "giga.txt")));
-        if (k.isEmpty()) {
-            File own = c.getExternalFilesDir(null);
-            if (own != null) k = cleanB64(raw(new File(own, "giga.txt")));
-        }
-        if (k.isEmpty()) k = prefs(c).getString("giga", "");
-        return k;
-    }
-
-    /** Ключ Groq: R001/groq.txt, папка приложения или настройки. */
-    static String groqKey(Context c) {
-        String k = read(new File(new File(Environment.getExternalStorageDirectory(), DIR), "groq.txt"));
-        if (k.isEmpty()) {
-            File own = c.getExternalFilesDir(null);
-            if (own != null) k = read(new File(own, "groq.txt"));
-        }
-        if (k.isEmpty()) k = prefs(c).getString("groq", "");
-        return k;
-    }
-
-    static void saveGroq(Context c, String key) {
-        prefs(c).edit().putString("groq", clean(key)).apply();
-    }
-
-    /** Свой ИИ (Ollama и т.п.): R001/local.txt — «http://192.168.1.5:11434 qwen2.5:7b». */
+    /** «192.168.1.5:11434 qwen3.5:4b» → {«http://192.168.1.5:11434», «qwen3.5:4b»}. */
     static String[] local(Context c) {
-        String t = raw(new File(new File(Environment.getExternalStorageDirectory(), DIR), "local.txt")).trim();
-        if (t.isEmpty()) t = prefs(c).getString("local", "").trim();
+        String t = prefs(c).getString("local", "").trim();
+        if (t.isEmpty()) t = raw(localFile()).trim();
         if (t.isEmpty()) return null;
         String[] p = t.split("\\s+");
         String url = p[0];
         if (!url.startsWith("http")) url = "http://" + url;
-        if (!url.contains("/v1/")) url = url.replaceAll("/+$", "") + "/v1/chat/completions";
-        String model = p.length > 1 ? p[1] : "qwen2.5:7b";
+        url = url.replaceAll("^(https?://[^/]+).*$", "$1");      // только адрес, без пути
+        if (!url.matches("^https?://[^/]+:\\d+$")) url = url + ":11434"; // порт Ollama по умолчанию
+        String model = p.length > 1 ? p[1] : DEFAULT_MODEL;
         return new String[]{url, model};
     }
 
@@ -89,49 +49,20 @@ final class Keys {
         prefs(c).edit().putString("local", v == null ? "" : v.trim()).apply();
     }
 
-    static String cleanB64(String s) {
-        if (s == null) return "";
-        s = s.trim();
-        if (s.toLowerCase().startsWith("basic ")) s = s.substring(6);
-        return s.replaceAll("[^A-Za-z0-9+/=]", "");
-    }
-
-    static void saveGiga(Context c, String key) {
-        prefs(c).edit().putString("giga", cleanB64(key)).apply();
-    }
-
-    static String where(Context c) {
-        if (!read(mainFile()).isEmpty()) return mainFile().getAbsolutePath();
-        File own = c.getExternalFilesDir(null);
-        if (own != null && !read(new File(own, "key.txt")).isEmpty()) return new File(own, "key.txt").getAbsolutePath();
-        if (!prefs(c).getString("key", "").isEmpty()) return "настройки приложения";
-        return "";
-    }
-
-    static void save(Context c, String key) {
-        prefs(c).edit().putString("key", clean(key)).apply();
-    }
-
-    /** Создаёт папку R001 с пустым key.txt и подсказкой, чтобы было куда вставить ключ. */
+    /** Создаёт папку R001 с пустым local.txt и подсказкой. */
     static void prepareFolder() {
         try {
             File d = new File(Environment.getExternalStorageDirectory(), DIR);
             if (!d.exists()) d.mkdirs();
-            File k = new File(d, "key.txt");
+            File k = localFile();
             if (!k.exists()) new FileOutputStream(k).close();
-            File g = new File(d, "giga.txt");
-            if (!g.exists()) new FileOutputStream(g).close();
-            File q = new File(d, "groq.txt");
-            if (!q.exists()) new FileOutputStream(q).close();
             File r = new File(d, "ПРОЧТИ.txt");
-            if (!r.exists()) {
-                FileOutputStream o = new FileOutputStream(r);
-                o.write(("Вставь ключ Z.ai одной строкой в key.txt и сохрани.\n"
-                        + "Ключ авторизации GigaChat — одной строкой в giga.txt.\n"
-                        + "Ключ Groq (gsk_...) — одной строкой в groq.txt.\n"
-                        + "Отто перечитывает файл при каждом запросе — перезапускать не нужно.\n").getBytes("UTF-8"));
-                o.close();
-            }
+            FileOutputStream o = new FileOutputStream(r);
+            o.write(("Мозг Отто — свой ИИ на ноутбуке (Ollama).\n"
+                    + "Впиши в local.txt одной строкой адрес ноутбука и модель, например:\n"
+                    + "192.168.1.5:11434 qwen3.5:4b\n"
+                    + "Отто перечитывает файл при каждом запросе — перезапускать не нужно.\n").getBytes("UTF-8"));
+            o.close();
         } catch (Exception ignored) { }
     }
 

@@ -407,24 +407,14 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         @JavascriptInterface public String action(String kind, String arg) { return doAction(kind, arg); }
 
-        @JavascriptInterface public void setKey(String key) { Keys.save(MainActivity.this, key); }
-
-        @JavascriptInterface public void setGiga(String key) { Keys.saveGiga(MainActivity.this, key); }
-
-        @JavascriptInterface public void setGroq(String key) { Keys.saveGroq(MainActivity.this, key); }
-
         @JavascriptInterface public void setLocal(String v) { Keys.saveLocal(MainActivity.this, v); }
 
         @JavascriptInterface public String status() {
             try {
-                String where = Keys.where(MainActivity.this);
+                String[] loc = Keys.local(MainActivity.this);
                 return new JSONObject()
-                        .put("key", !where.isEmpty())
-                        .put("keyWhere", where)
-                        .put("keyPath", Keys.mainFile().getAbsolutePath())
-                        .put("giga", !Keys.gigaKey(MainActivity.this).isEmpty())
-                        .put("groq", !Keys.groqKey(MainActivity.this).isEmpty())
-                        .put("local", Keys.local(MainActivity.this) == null ? "" : Keys.local(MainActivity.this)[0])
+                        .put("local", loc == null ? "" : loc[0].replace("http://", "") + " " + loc[1])
+                        .put("localPath", Keys.localFile().getAbsolutePath())
                         .put("mic", voice.available())
                         .put("listen", voice.isEnabled())
                         .put("tts", speaker.ready())

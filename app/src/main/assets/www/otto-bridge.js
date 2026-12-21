@@ -42,8 +42,8 @@
       var p = pend[id]; if (!p) return; delete pend[id];
       if (r && r.ok) { O.provider = r.provider; p.res({ text: r.text }); }
       else { var e = new Error(r && r.error || 'error'); e.code = 'ai_failed'; var er = r && r.error || 'нет ответа';
-        if (/429/.test(er)) { e.code = 'busy'; window.__aiBusyUntil = Date.now() + 90000; showErr('Мозг перегружен — все ИИ сейчас заняты. Подожди минутку. (' + er + ')'); }
-        else showErr('Не могу думать: ' + er);
+        if (/не отвечает|не настроен/.test(er)) window.__aiBusyUntil = Date.now() + 60000; // ноутбук выключен — сам не дёргается минуту
+        showErr('Не могу думать: ' + er);
         p.rej(e); }
     },
     _tts: function (id, st) {
@@ -93,7 +93,7 @@
       if (name === 'sample') return Promise.resolve(function (prompt) {
         return new Promise(function (res, rej) {
           var id = 'a' + (++seq); pend[id] = { res: res, rej: rej };
-          setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 90000);
+          setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 120000);
           A.ai(id, String(prompt) + ACTIONS);
         });
       });
@@ -163,13 +163,7 @@
     // Служебная панель: ключ, микрофон, состояние
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
-    box.innerHTML = '<input id="keyIn" type="password" autocomplete="off" placeholder="Ключ Z.ai, если нет key.txt">' +
-      '<button id="keySave" type="button">Сохранить ключ</button>' +
-      '<input id="gigaIn" type="password" autocomplete="off" placeholder="Ключ авторизации GigaChat, если нет giga.txt">' +
-      '<button id="gigaSave" type="button">Сохранить GigaChat</button>' +
-      '<input id="groqIn" type="password" autocomplete="off" placeholder="Ключ Groq (gsk_…), если нет groq.txt">' +
-      '<button id="groqSave" type="button">Сохранить Groq</button>' +
-      '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen2.5:7b">' +
+    box.innerHTML = '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen3.5:4b">' +
       '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="micT" type="button">Микрофон: вкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
@@ -180,16 +174,13 @@
         var s = JSON.parse(A.status());
         listenOn = s.listen;
         el('micT').textContent = 'Микрофон: ' + (s.listen ? 'вкл' : 'выкл');
-        stat.textContent = 'Ключ Z.ai: ' + (s.key ? 'есть (' + s.keyWhere + ')' : 'нет — положи в ' + s.keyPath) +
-          ' · Свой ИИ: ' + (s.local || 'нет') + ' · Groq: ' + (s.groq ? 'есть' : 'нет (R001/groq.txt)') + ' · GigaChat: ' + (s.giga ? 'есть' : 'нет (R001/giga.txt)') +
-          ' · ИИ: ' + (O.provider || '—') + ' · распознавание речи: ' + (s.mic ? 'есть' : 'нет') +
+        stat.textContent = 'Свой ИИ: ' + (s.local || 'не настроен — впиши в панели или в ' + s.localPath) +
+          ' · сейчас думает: ' + (O.provider || '—') + ' · распознавание речи: ' + (s.mic ? 'есть' : 'нет') +
           ' · голос: ' + (s.tts ? (s.ttsRu ? 'русский' : 'нет русского голоса!') : 'загружается') + ' · Android ' + s.android;
+        if (s.local && !el('localIn').value) el('localIn').placeholder = s.local;
       } catch (e) {}
     }
     el('localSave').onclick = function () { A.setLocal(el('localIn').value.trim()); showStat(); note('Свой ИИ сохранён.'); };
-    el('groqSave').onclick = function () { var k = el('groqIn').value.trim(); if (k) { A.setGroq(k); el('groqIn').value = ''; showStat(); note('Ключ Groq сохранён.'); } };
-    el('gigaSave').onclick = function () { var k = el('gigaIn').value.trim(); if (k) { A.setGiga(k); el('gigaIn').value = ''; showStat(); note('Ключ GigaChat сохранён.'); } };
-    el('keySave').onclick = function () { var k = el('keyIn').value.trim(); if (k) { A.setKey(k); el('keyIn').value = ''; showStat(); note('Ключ сохранён.'); } };
     el('micT').onclick = function () { A.listen(!listenOn); setTimeout(showStat, 300); };
     el('pClose').onclick = O._panel;
     setInterval(function () { if (document.body.classList.contains('dbg')) showStat(); }, 1500);
@@ -197,7 +188,7 @@
       showStat();
       try {
         var s = JSON.parse(A.status());
-        if (!s.key && !s.giga && !s.groq && !s.local) showErr('Нет ключа Z.ai. Вставь его в ' + s.keyPath + ' или в служебной панели (кнопка «Назад»).');
+        if (!s.local) showErr('Мозг не подключён: нажми «Назад» и впиши адрес ноутбука с Ollama, например 192.168.1.5:11434 qwen3.5:4b');
         else if (s.tts && !s.ttsRu) showErr('Нет русского голоса: установи «Синтез речи Google» и выбери русский.');
         else if (!s.mic) showErr('Нет распознавания речи: нужно приложение Google.');
       } catch (e) {}
