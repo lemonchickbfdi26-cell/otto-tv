@@ -3,6 +3,7 @@
 (function () {
   var A = window.Android;
   window.__ANDROID__ = !!A;
+  window.__lite = true; // маленькая модель на ноутбуке: короткие правила
   if (!A) return;
 
   var seq = 0, pend = {}, ttsPend = {}, ttsStateCb = null, finalCb = null, partialCb = null, dictStateCb = null;
@@ -85,34 +86,40 @@
     },
     _panel: function () { document.body.classList.toggle('dbg'); },
     // Понять простую команду без ИИ: «открой кион», «включи на ютубе котиков», «найди в интернете…», «домой»
+    runPending: function () { var f = O._pend; O._pend = null; clearTimeout(O._pendT); if (f) f(); },
+    later: function (f) { O._pend = f; clearTimeout(O._pendT); O._pendT = setTimeout(O.runPending, 15000); },
     intent: function (text) {
       var t = ' ' + String(text).toLowerCase().replace(/ё/g, 'е').replace(/[.,!?«»"]/g, ' ') + ' ';
       t = t.replace(WAKE, ' ').replace(/\s+/g, ' ');
       var m, r;
       if (/(выключи|закрой|убери|хватит)\s+(кион|kion|ютуб|youtube|видео|фильм|кино)|\sдомой\s|вернись на (свой )?экран/.test(t)) {
         if (fg && !window.__ov) return null; // и так дома
-        A.action('home', ''); return 'вернулась на свой экран';
+        O.later(function () { A.action('home', ''); }); return 'вернуться на свой экран';
       }
       if ((m = t.match(/(?:включи|поставь|найди|покажи|открой)\s+(?:мне\s+)?(?:на|в)\s+(?:ютуб\S*|youtube)\s+(.+)/)) ||
           (m = t.match(/(?:ютуб\S*|youtube)\s+(?:включи|поставь|найди|покажи)?\s*(.+)/))) {
-        var q = m[1].trim(); if (q.length > 1) { A.action('youtube', q); return 'включила на YouTube «' + q + '»'; }
+        var q = m[1].trim(); if (q.length > 1) { O.later(function () { A.action('youtube', q); }); return 'включить на YouTube «' + q + '»'; }
       }
       if ((m = t.match(/(?:найди|поищи|загугли)\s+(?:в\s+)?(?:интернете|сети|гугле|яндексе)\s+(.+)/))) {
-        A.action('web', m[1].trim()); return 'открыла поиск «' + m[1].trim() + '»';
+        var w = m[1].trim(); O.later(function () { A.action('web', w); }); return 'открыть поиск «' + w + '»';
       }
-      if (/(загрузи|обнови|скачай|найди)\s+(все\s+)?каналы/.test(t)) { A.importKion(); return 'начала загружать список каналов KION, ответ придёт отдельно'; }
-      // запомненные каналы и передачи: «включи СТС», «поставь Симпсонов»
+      if (/(загрузи|обнови|скачай|найди)\s+(все\s+)?каналы/.test(t)) { O.later(function () { A.importKion(); }); return 'загрузить список каналов KION, ответ придёт отдельно'; }
+      // запомненные каналы и передачи — только точное совпадение слова («включи СТС», «поставь Симпсонов»)
       try {
         var ch = JSON.parse(A.channels()), best = '', bestUrl = '';
-        for (var name in ch) if (name.length > best.length && t.indexOf(' ' + name) >= 0) { best = name; bestUrl = ch[name]; }
-        if (!best) for (var nm in ch) { var stem = nm.slice(0, Math.max(3, nm.length - 2)); if (stem.length > best.length && t.indexOf(' ' + stem) >= 0) { best = nm; bestUrl = ch[nm]; } }
-        if (best && /(включи|поставь|покажи|открой|хочу|давай|переключи)/.test(t)) { A.action('url', bestUrl); return 'включила «' + best + '»'; }
+        for (var name in ch) {
+          if (name.length < 3) continue;
+          var hit = t.indexOf(' ' + name + ' ') >= 0;
+          if (!hit && name.length >= 6 && name.indexOf(' ') < 0) hit = t.indexOf(' ' + name.slice(0, name.length - 2)) >= 0; // склонения: «симпсонов»
+          if (hit && name.length > best.length) { best = name; bestUrl = ch[name]; }
+        }
+        if (best && /(включи|поставь|покажи|открой|хочу|давай|переключи)/.test(t)) { O.later(function () { A.action('url', bestUrl); }); return 'включить «' + best + '»'; }
       } catch (e) {}
       if (/(кион|kion|кинотеатр|посмотреть (фильм|кино|сериал)|хочу (фильм|кино|сериал))/.test(t)) {
-        r = A.action('app', 'KION'); if (r === 'ok') return 'открыла KION';
+        O.later(function () { A.action('app', 'KION'); }); return 'открыть KION';
       }
       if ((m = t.match(/(?:открой|запусти)\s+(?:приложение\s+)?([a-zа-я0-9][a-zа-я0-9 \-]{1,25})/))) {
-        r = A.action('app', m[1].trim()); if (r === 'ok') return 'открыла приложение «' + m[1].trim() + '»';
+        var an = m[1].trim(); if (A.hasApp(an)) { O.later(function () { A.action('app', an); }); return 'открыть приложение «' + an + '»'; }
       }
       return null;
     },
@@ -140,8 +147,9 @@
           setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 300000);
           var P = String(prompt), k = P.indexOf('<<<DYN>>>');
           // неизменная часть впереди (её ИИ на ноутбуке запоминает между запросами), меняющаяся — в конце
-          if (k >= 0) P = P.slice(0, k) + ACTIONS + '<<<DYN>>>' + P.slice(k + 9) + chanLine();
-          else P = P + ACTIONS + chanLine();
+          var EXTRA = window.__lite ? '' : ACTIONS;
+          if (k >= 0) P = P.slice(0, k) + EXTRA + '<<<DYN>>>' + P.slice(k + 9) + chanLine();
+          else P = P + EXTRA + chanLine();
           A.ai(id, P);
         });
       });

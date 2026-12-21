@@ -442,6 +442,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         @JavascriptInterface public String action(String kind, String arg) { return doAction(kind, arg); }
 
+        @JavascriptInterface public boolean hasApp(String name) { return findApp(name) != null; }
+
         @JavascriptInterface public void setLocal(String v) { Keys.saveLocal(MainActivity.this, v); }
 
         @JavascriptInterface public String channels() { return Channels.all(MainActivity.this).toString(); }

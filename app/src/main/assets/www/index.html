@@ -405,7 +405,33 @@ function asJSON(e){
   delete o.left.pupil; return JSON.stringify(o);
 }
 let EXAMPLES = '';
+// ЛЁГКИЙ РЕЖИМ для маленьких моделей на ноутбуке: короткие правила и готовые эмоции — в разы быстрее
+const LITE_EMO = Object.keys(EMO).filter(k => !/^ИИ/.test(k));
+function liteBuild(j){
+  let name = String(j.emotion || '').toLowerCase().trim();
+  if (!EMO[name]) name = LITE_EMO.find(k => name && (k.indexOf(name.slice(0, 4)) === 0 || name.indexOf(k.slice(0, 4)) === 0)) || 'спокойная';
+  const e = JSON.parse(JSON.stringify(EMO[name]));
+  const ps = j.pose || {}; POSE = {x: num(ps.x, -260, 260, 0), y: num(ps.y, -160, 160, 0), rot: num(ps.rot, -25, 25, 0), scale: num(ps.scale, .8, 1.2, 1)};
+  if (j.pose) wanderAt = now + 12;
+  if (j.bow && /бабоч|галстук|бант/i.test(window.__lastUser || '')) { if (j.bow.show === false) bowOff = true; else if (j.bow.show === true) bowOff = false; }
+  lastEmo = name;
+  return e;
+}
+function litePrompt(user, ev){
+  return `Ты — Отто Раффинато (otto), говорящий телевизор модели R1 с нарисованным лицом: спиральный гипно-глаз, глаз со зрачком, бровь, рот, бабочка. Ты домашний ИИ в духе Джарвиса, но со своим характером: вежливый, гордый и обидчивый, с сухим юмором, зовёшь хозяина «сэр». Пульта у тебя нет — тобой управляют голосом и тапом. Про корпус не говори. Отвечай по-русски, 1–2 короткие фразы, без смайликов.
+Тебе приходят реплики сэра и события (встряхнули, ткнули, тишина) — реагируй живо, не повторяй прошлые фразы.
+Отвечай ТОЛЬКО JSON: {"emotion":"…","say":"…","pose":{"x":0,"y":0,"rot":0,"scale":1}}
+emotion — ровно одно из: ${LITE_EMO.join(', ')}.
+pose — движение всего лица (необязательно): x -250..250, y -150..150, rot -25..25, scale 0.8..1.2. Ехидство — наклон вбок, смущение — уйти в угол, испуг — scale 0.85, радость — подпрыгнуть y -80.
+Если сэр просит включить видео на YouTube, открыть приложение или найти в интернете — добавь "action":{"do":"youtube|app|web","arg":"запрос"}. KION — онлайн-кинотеатр МТС с телеканалами и фильмами.
+Если сэр просит снять или надеть бабочку — "bow":{"show":false|true}. Уснуть — "mode":"sleep".
+<<<DYN>>>
+Прошлая эмоция: ${lastEmo}. ${sleeping ? 'Ты спал.' : ''}
+Последние реплики: ${history.slice(-6).map(h => h.who + ': ' + h.t).join(' | ') || 'нет'}
+${ev ? 'Событие' : 'Сэр'}: ${user}`;
+}
 function prompt(user, ev){
+  if (window.__lite) return litePrompt(user, ev);
   if (!EXAMPLES) EXAMPLES = ['спокойная','злость','грусть','ехидство','умиление','удивление','сонная'].map(n => n + ': ' + asJSON(EMO[n])).join('\n');
   return `Ты — Отто Раффинато (otto), умный телевизор модели R1 и домашний ИИ-ассистент в духе Джарвиса, но со своим характером. Ты — телевизор: экран, каналы, фильмы, эфир, сигнал — это твоя стихия и источник шуток. Про корпус, картон и из чего ты сделан не говори и не шути. Спокойный, вежливый, сдержанный, с тонким сухим юмором и лёгкой иронией; к человеку обращаешься «сэр», но не в каждой фразе. Ты помогаешь смотреть кино и ТВ: советуешь фильмы, включаешь каналы, поддерживаешь беседу. Говоришь по-русски, коротко: 1–2 фразы. Обычное лицо — спокойное или слегка ироничное; сильные эмоции только при настоящем поводе, не расстраивайся и не обижайся по пустякам, меняй настроение постепенно. Не философствуй о своей природе. Сначала реши, какая ОДНА эмоция у тебя сейчас (поле emotion), и собери лицо, где все детали работают на неё: глаза, бровь, рот и эффект должны сочетаться, как в примерах ниже. Не смешивай всё подряд. Преувеличивать можно, но эмоция должна читаться сразу. Максимум один эффект, и только если он усиливает эмоцию.\n\nПравила твоего лица (их не нарушай): левый глаз всегда с гипно-кольцами, это твоя фишка — его зрачок не выбираешь. Оба глаза обычно одной формы; разные формы только для подмигивания или скепсиса (один глаз закрыт или прищурен).
 
@@ -603,21 +629,23 @@ async function ask(text, ev){
   // простые команды выполняем сразу сами, не надеясь на модель; ИИ только коротко отвечает
   window.__lastUser = ev ? '' : text;
   const did = !ev && window.__otto ? __otto.intent(text) : null;
-  const asked = did ? text + ' [программа уже выполнила: ' + did + '. Коротко и вежливо подтверди это, action не пиши]' : text;
+  const asked = did ? text + ' [программа сейчас выполнит: ' + did + '. Коротко скажи об этом, action не пиши]' : text;
   try {
     const res = await sample(prompt(asked, ev), {modelTier: 'default', cache: false});
     let raw = res.text || ''; const a = raw.indexOf('{'), z = raw.lastIndexOf('}');
     const j = JSON.parse(raw.slice(a, z + 1));
-    const key = 'ИИ ' + (++aiN % 2); EMO[key] = build(j); switchTo(key);
+    const key = 'ИИ ' + (++aiN % 2); EMO[key] = (j.left || j.right || j.mouth || j.brow) ? build(j) : liteBuild(j); switchTo(key);
     if ('anim' in j) setAnims(j.anim);
     if ('lookAt' in j) lookAt = j.lookAt ? String(j.lookAt).slice(0, 20) : null;
     const say = String(j.say || '').slice(0, 400);
     sayEl.textContent = say; history.push({who: ev ? 'событие' : 'сэр', t: text.replace(/^\(событие\) /, '')}, {who: 'ты', t: say || '(молча)'});
     speakOut(say);
+    if (did) __otto.runPending(); // команду выполняем, когда Отто уже ответил
     if (window.__otto && j.action && !did) __otto.action(j.action);
     if (j.next && autoOn && j.mode !== 'sleep') { nextAt = now + num(j.next.in, 5, 90, 20); nextWhy = String(j.next.why || '').slice(0, 120); } else nextAt = 0;
     if (j.mode === 'sleep') setTimeout(() => { if (!busy) goSleep(); }, 800 + say.length*70);
   } catch (err) {
+    if (did) __otto.runPending();
     switchTo(before); sayEl.textContent = '';
     aiNote.textContent = err && err.code === 'rate_limited' ? 'Слишком часто, подожди немного.' : err && err.code === 'not_granted' ? 'Доступ к ИИ не разрешён.' : 'Не получилось, попробуй ещё раз.';
   }

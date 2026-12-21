@@ -69,7 +69,8 @@ final class AiClient {
         body.put("format", "json");
         body.put("keep_alive", "30m"); // держать модель в видеокарте полчаса — ответы быстрее
         if (noThink) body.put("think", false);
-        body.put("options", new JSONObject().put("num_ctx", 10240).put("temperature", 0.85).put("num_predict", 1400));
+        int ctx = Math.max(4096, ((int) (prompt.length() / 2.2) + 1600 + 1023) / 1024 * 1024); // окно по размеру подсказки: меньше — быстрее
+        body.put("options", new JSONObject().put("num_ctx", ctx).put("temperature", 0.85).put("num_predict", 1400));
 
         HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/chat").openConnection();
         h.setConnectTimeout(5000);
