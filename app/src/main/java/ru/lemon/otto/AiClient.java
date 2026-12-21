@@ -18,44 +18,52 @@ import java.net.URL;
 final class AiClient {
     static final String ZAI = "https://api.z.ai/api/paas/v4/chat/completions";
     static final String POLL = "https://text.pollinations.ai/openai";
+    static final String GIGA = "giga";
 
     static final class Result {
         boolean ok; String text = ""; String provider = ""; String error = "";
     }
 
     static Result ask(Context c, String prompt) {
-        String key = Keys.zaiKey(c);
+        String key = Keys.zaiKey(c), giga = Keys.gigaKey(c);
+        boolean hasGiga = !giga.isEmpty();
         StringBuilder errs = new StringBuilder();
+        // {адрес, модель, имя}: Z.ai быстрый → GigaChat без очереди → запасные
         String[][] chain = {
                 {ZAI, "glm-4.5-flash", "GLM-4.5"},
+                {GIGA, "GigaChat-2-Max", "GigaChat Max"},
+                {GIGA, "GigaChat-2", "GigaChat Lite"},
                 {ZAI, "glm-4.7-flash", "GLM-4.7"},
                 {POLL, "openai", "Pollinations"}
         };
-        boolean badKey = key.isEmpty();
+        boolean badKey = key.isEmpty(), badGiga = !hasGiga;
         for (String[] p : chain) {
-            boolean zai = p[0].equals(ZAI);
-            if (zai && badKey) continue;
+            boolean zai = p[0].equals(ZAI), gc = p[0].equals(GIGA);
+            if (zai && badKey || gc && badGiga) continue;
             try {
                 Result r;
                 try {
-                    r = call(p[0], p[1], zai ? key : null, prompt, zai);
+                    r = call(p[0], p[1], zai ? key : gc ? giga : null, prompt);
                 } catch (HttpErr e) {
-                    if (e.code != 429 && e.code < 500) throw e;
-                    Thread.sleep(2500); // занято — подождать и попробовать ещё раз
-                    r = call(p[0], p[1], zai ? key : null, prompt, zai);
+                    // без GigaChat подождать и повторить; с ним — сразу к следующему, без ожидания
+                    if (hasGiga || gc || e.code != 429 && e.code < 500) throw e;
+                    Thread.sleep(2500);
+                    r = call(p[0], p[1], zai ? key : null, prompt);
                 }
                 r.provider = p[2];
                 return r;
             } catch (HttpErr e) {
                 errs.append(p[2]).append(": ").append(e.code).append(e.zaiCode.isEmpty() ? "" : "/" + e.zaiCode).append("; ");
                 if (zai && e.code == 401) badKey = true;
+                if (gc && (e.code == 401 || e.code == 400 && p[1].equals("GigaChat-2"))) badGiga = true;
             } catch (Exception e) {
                 errs.append(p[2]).append(": ").append(e.getClass().getSimpleName()).append("; ");
+                if (gc && e instanceof javax.net.ssl.SSLException) badGiga = true;
             }
         }
         Result r = new Result();
         r.ok = false;
-        r.error = key.isEmpty() ? "нет ключа; " + errs : errs.toString();
+        r.error = key.isEmpty() && !hasGiga ? "нет ключей; " + errs : errs.toString();
         return r;
     }
 
@@ -71,7 +79,8 @@ final class AiClient {
         }
     }
 
-    private static Result call(String url, String model, String key, String prompt, boolean zai) throws Exception {
+    private static Result call(String url, String model, String key, String prompt) throws Exception {
+        boolean zai = ZAI.equals(url);
         JSONObject body = new JSONObject();
         body.put("model", model);
         JSONArray msgs = new JSONArray();
@@ -79,6 +88,7 @@ final class AiClient {
         body.put("messages", msgs);
         body.put("temperature", 0.85);
         body.put("max_tokens", 1400);
+        if (GIGA.equals(url)) return parse(Giga.chat(key, model, body));
         body.put("response_format", new JSONObject().put("type", "json_object"));
         if (zai) body.put("thinking", new JSONObject().put("type", "disabled"));
 
@@ -97,7 +107,10 @@ final class AiClient {
         String text = readAll(code >= 400 ? h.getErrorStream() : h.getInputStream());
         h.disconnect();
         if (code >= 400) throw new HttpErr(code, text.length() > 200 ? text.substring(0, 200) : text);
+        return parse(text);
+    }
 
+    private static Result parse(String text) throws Exception {
         String content;
         try {
             content = new JSONObject(text).getJSONArray("choices").getJSONObject(0)

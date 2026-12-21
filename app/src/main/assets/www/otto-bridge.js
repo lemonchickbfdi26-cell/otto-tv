@@ -42,7 +42,7 @@
       var p = pend[id]; if (!p) return; delete pend[id];
       if (r && r.ok) { O.provider = r.provider; p.res({ text: r.text }); }
       else { var e = new Error(r && r.error || 'error'); e.code = 'ai_failed'; var er = r && r.error || 'нет ответа';
-        if (/429/.test(er)) { e.code = 'busy'; window.__aiBusyUntil = Date.now() + 90000; showErr('Мозг перегружен — бесплатный Z.ai сейчас занят. Подожди минутку. (' + er + ')'); }
+        if (/429/.test(er)) { e.code = 'busy'; window.__aiBusyUntil = Date.now() + 90000; showErr('Мозг перегружен — все ИИ сейчас заняты. Подожди минутку. (' + er + ')'); }
         else showErr('Не могу думать: ' + er);
         p.rej(e); }
     },
@@ -164,7 +164,9 @@
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
     box.innerHTML = '<input id="keyIn" type="password" autocomplete="off" placeholder="Ключ Z.ai, если нет key.txt">' +
-      '<button id="keySave" type="button">Сохранить ключ</button><button id="micT" type="button">Микрофон: вкл</button>' +
+      '<button id="keySave" type="button">Сохранить ключ</button>' +
+      '<input id="gigaIn" type="password" autocomplete="off" placeholder="Ключ авторизации GigaChat, если нет giga.txt">' +
+      '<button id="gigaSave" type="button">Сохранить GigaChat</button><button id="micT" type="button">Микрофон: вкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
     var stat = document.createElement('p'); stat.className = 'note'; stat.id = 'stat'; p.appendChild(stat);
@@ -174,11 +176,13 @@
         var s = JSON.parse(A.status());
         listenOn = s.listen;
         el('micT').textContent = 'Микрофон: ' + (s.listen ? 'вкл' : 'выкл');
-        stat.textContent = 'Ключ: ' + (s.key ? 'есть (' + s.keyWhere + ')' : 'нет — положи в ' + s.keyPath) +
+        stat.textContent = 'Ключ Z.ai: ' + (s.key ? 'есть (' + s.keyWhere + ')' : 'нет — положи в ' + s.keyPath) +
+          ' · GigaChat: ' + (s.giga ? 'есть' : 'нет (R001/giga.txt)') +
           ' · ИИ: ' + (O.provider || '—') + ' · распознавание речи: ' + (s.mic ? 'есть' : 'нет') +
           ' · голос: ' + (s.tts ? (s.ttsRu ? 'русский' : 'нет русского голоса!') : 'загружается') + ' · Android ' + s.android;
       } catch (e) {}
     }
+    el('gigaSave').onclick = function () { var k = el('gigaIn').value.trim(); if (k) { A.setGiga(k); el('gigaIn').value = ''; showStat(); note('Ключ GigaChat сохранён.'); } };
     el('keySave').onclick = function () { var k = el('keyIn').value.trim(); if (k) { A.setKey(k); el('keyIn').value = ''; showStat(); note('Ключ сохранён.'); } };
     el('micT').onclick = function () { A.listen(!listenOn); setTimeout(showStat, 300); };
     el('pClose').onclick = O._panel;
@@ -187,7 +191,7 @@
       showStat();
       try {
         var s = JSON.parse(A.status());
-        if (!s.key) showErr('Нет ключа Z.ai. Вставь его в ' + s.keyPath + ' или в служебной панели (кнопка «Назад»).');
+        if (!s.key && !s.giga) showErr('Нет ключа Z.ai. Вставь его в ' + s.keyPath + ' или в служебной панели (кнопка «Назад»).');
         else if (s.tts && !s.ttsRu) showErr('Нет русского голоса: установи «Синтез речи Google» и выбери русский.');
         else if (!s.mic) showErr('Нет распознавания речи: нужно приложение Google.');
       } catch (e) {}

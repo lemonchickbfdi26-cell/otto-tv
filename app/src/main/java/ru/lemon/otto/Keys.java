@@ -22,7 +22,9 @@ final class Keys {
         return s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "");
     }
 
-    static String read(File f) {
+    static String read(File f) { return clean(raw(f)); }
+
+    static String raw(File f) {
         try {
             if (!f.exists()) return "";
             InputStream in = new FileInputStream(f);
@@ -30,7 +32,7 @@ final class Keys {
             byte[] b = new byte[1024]; int n;
             while ((n = in.read(b)) > 0) out.write(b, 0, n);
             in.close();
-            return clean(new String(out.toByteArray(), "UTF-8"));
+            return new String(out.toByteArray(), "UTF-8");
         } catch (Exception e) { return ""; }
     }
 
@@ -42,6 +44,28 @@ final class Keys {
         }
         if (k.isEmpty()) k = prefs(c).getString("key", "");
         return k;
+    }
+
+    /** Ключ авторизации GigaChat (base64): R001/giga.txt, папка приложения или настройки. */
+    static String gigaKey(Context c) {
+        String k = cleanB64(raw(new File(new File(Environment.getExternalStorageDirectory(), DIR), "giga.txt")));
+        if (k.isEmpty()) {
+            File own = c.getExternalFilesDir(null);
+            if (own != null) k = cleanB64(raw(new File(own, "giga.txt")));
+        }
+        if (k.isEmpty()) k = prefs(c).getString("giga", "");
+        return k;
+    }
+
+    static String cleanB64(String s) {
+        if (s == null) return "";
+        s = s.trim();
+        if (s.toLowerCase().startsWith("basic ")) s = s.substring(6);
+        return s.replaceAll("[^A-Za-z0-9+/=]", "");
+    }
+
+    static void saveGiga(Context c, String key) {
+        prefs(c).edit().putString("giga", cleanB64(key)).apply();
     }
 
     static String where(Context c) {
@@ -63,10 +87,13 @@ final class Keys {
             if (!d.exists()) d.mkdirs();
             File k = new File(d, "key.txt");
             if (!k.exists()) new FileOutputStream(k).close();
+            File g = new File(d, "giga.txt");
+            if (!g.exists()) new FileOutputStream(g).close();
             File r = new File(d, "ПРОЧТИ.txt");
             if (!r.exists()) {
                 FileOutputStream o = new FileOutputStream(r);
                 o.write(("Вставь ключ Z.ai одной строкой в key.txt и сохрани.\n"
+                        + "Ключ авторизации GigaChat — одной строкой в giga.txt.\n"
                         + "Отто перечитывает файл при каждом запросе — перезапускать не нужно.\n").getBytes("UTF-8"));
                 o.close();
             }

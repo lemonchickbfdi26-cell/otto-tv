@@ -409,6 +409,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         @JavascriptInterface public void setKey(String key) { Keys.save(MainActivity.this, key); }
 
+        @JavascriptInterface public void setGiga(String key) { Keys.saveGiga(MainActivity.this, key); }
+
         @JavascriptInterface public String status() {
             try {
                 String where = Keys.where(MainActivity.this);
@@ -416,6 +418,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
                         .put("key", !where.isEmpty())
                         .put("keyWhere", where)
                         .put("keyPath", Keys.mainFile().getAbsolutePath())
+                        .put("giga", !Keys.gigaKey(MainActivity.this).isEmpty())
                         .put("mic", voice.available())
                         .put("listen", voice.isEnabled())
                         .put("tts", speaker.ready())
