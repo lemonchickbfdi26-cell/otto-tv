@@ -128,6 +128,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
     @Override protected void onResume() {
         super.onResume();
         hideOverlay(true);
+        try { OttoService.start(this); } catch (Exception ignored) { } // замок горизонтали, если разрешение уже дали
         foreground = true;
         immersive();
         voice.setListener(this);
@@ -446,12 +447,18 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         @JavascriptInterface public void importKion() { MainActivity.this.importKion(true); }
 
+        @JavascriptInterface public void landscape(boolean on) {
+            Keys.prefs(MainActivity.this).edit().putBoolean("landscape", on).apply();
+            try { OttoService.start(MainActivity.this); } catch (Exception ignored) { }
+        }
+
         @JavascriptInterface public String status() {
             try {
                 String[] loc = Keys.local(MainActivity.this);
                 return new JSONObject()
                         .put("local", loc == null ? "" : loc[0].replace("http://", "") + " " + loc[1])
                         .put("localPath", Keys.localFile().getAbsolutePath())
+                        .put("landscape", Keys.prefs(MainActivity.this).getBoolean("landscape", true))
                         .put("mic", voice.available())
                         .put("listen", voice.isEnabled())
                         .put("tts", speaker.ready())

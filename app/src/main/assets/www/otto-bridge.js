@@ -202,7 +202,7 @@
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
     box.innerHTML = '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen3.5:4b">' +
-      '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="kionLoad" type="button">Загрузить каналы KION</button><button id="micT" type="button">Микрофон: вкл</button>' +
+      '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="kionLoad" type="button">Загрузить каналы KION</button><button id="landT" type="button">Всё лёжа: вкл</button><button id="micT" type="button">Микрофон: вкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
     var stat = document.createElement('p'); stat.className = 'note'; stat.id = 'stat'; p.appendChild(stat);
@@ -210,7 +210,7 @@
     function showStat() {
       try {
         var s = JSON.parse(A.status());
-        listenOn = s.listen;
+        listenOn = s.listen; landOn = s.landscape !== false; el('landT').textContent = 'Всё лёжа: ' + (landOn ? 'вкл' : 'выкл');
         el('micT').textContent = 'Микрофон: ' + (s.listen ? 'вкл' : 'выкл');
         stat.textContent = 'Свой ИИ: ' + (s.local || 'не настроен — впиши в панели или в ' + s.localPath) +
           ' · сейчас думает: ' + (O.provider || '—') + ' · распознавание речи: ' + (s.mic ? 'есть' : 'нет') +
@@ -218,6 +218,8 @@
         if (s.local && !el('localIn').value) el('localIn').placeholder = s.local;
       } catch (e) {}
     }
+    var landOn = true;
+    el('landT').onclick = function () { landOn = !landOn; A.landscape(landOn); el('landT').textContent = 'Всё лёжа: ' + (landOn ? 'вкл' : 'выкл'); };
     el('kionLoad').onclick = function () { A.importKion(); note('Загружаю каналы KION…'); };
     el('localSave').onclick = function () { A.setLocal(el('localIn').value.trim()); showStat(); note('Свой ИИ сохранён.'); };
     el('micT').onclick = function () { A.listen(!listenOn); setTimeout(showStat, 300); };
