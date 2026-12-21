@@ -41,7 +41,10 @@
     _ai: function (id, r) {
       var p = pend[id]; if (!p) return; delete pend[id];
       if (r && r.ok) { O.provider = r.provider; p.res({ text: r.text }); }
-      else { var e = new Error(r && r.error || 'error'); e.code = 'ai_failed'; showErr('Не могу думать: ' + (r && r.error || 'нет ответа')); p.rej(e); }
+      else { var e = new Error(r && r.error || 'error'); e.code = 'ai_failed'; var er = r && r.error || 'нет ответа';
+        if (/429/.test(er)) { e.code = 'busy'; window.__aiBusyUntil = Date.now() + 90000; showErr('Мозг перегружен — бесплатный Z.ai сейчас занят. Подожди минутку. (' + er + ')'); }
+        else showErr('Не могу думать: ' + er);
+        p.rej(e); }
     },
     _tts: function (id, st) {
       if (st === 'error') showErr('Голос не работает — проверь русский голос в настройках синтеза речи.');
@@ -90,7 +93,7 @@
       if (name === 'sample') return Promise.resolve(function (prompt) {
         return new Promise(function (res, rej) {
           var id = 'a' + (++seq); pend[id] = { res: res, rej: rej };
-          setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 70000);
+          setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 90000);
           A.ai(id, String(prompt) + ACTIONS);
         });
       });

@@ -36,11 +36,18 @@ final class AiClient {
             boolean zai = p[0].equals(ZAI);
             if (zai && badKey) continue;
             try {
-                Result r = call(p[0], p[1], zai ? key : null, prompt, zai);
+                Result r;
+                try {
+                    r = call(p[0], p[1], zai ? key : null, prompt, zai);
+                } catch (HttpErr e) {
+                    if (e.code != 429 && e.code < 500) throw e;
+                    Thread.sleep(2500); // занято — подождать и попробовать ещё раз
+                    r = call(p[0], p[1], zai ? key : null, prompt, zai);
+                }
                 r.provider = p[2];
                 return r;
             } catch (HttpErr e) {
-                errs.append(p[2]).append(": ").append(e.code).append("; ");
+                errs.append(p[2]).append(": ").append(e.code).append(e.zaiCode.isEmpty() ? "" : "/" + e.zaiCode).append("; ");
                 if (zai && e.code == 401) badKey = true;
             } catch (Exception e) {
                 errs.append(p[2]).append(": ").append(e.getClass().getSimpleName()).append("; ");
@@ -54,7 +61,14 @@ final class AiClient {
 
     static final class HttpErr extends Exception {
         final int code;
-        HttpErr(int code, String body) { super(code + " " + body); this.code = code; }
+        final String zaiCode;
+        HttpErr(int code, String body) {
+            super(code + " " + body);
+            this.code = code;
+            String z = "";
+            try { z = new JSONObject(body).getJSONObject("error").optString("code", ""); } catch (Exception ignored) { }
+            zaiCode = z;
+        }
     }
 
     private static Result call(String url, String model, String key, String prompt, boolean zai) throws Exception {
@@ -70,7 +84,7 @@ final class AiClient {
 
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
-        h.setReadTimeout(zai ? 20000 : 30000);
+        h.setReadTimeout(zai ? 16000 : 25000);
         h.setRequestMethod("POST");
         h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json; charset=utf-8");

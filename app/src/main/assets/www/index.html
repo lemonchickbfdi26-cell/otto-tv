@@ -583,6 +583,7 @@ function poke(x, y){
 }
 function autonomy(){
   if (window.__ov) return; // поверх KION/YouTube сам не болтает
+  if (window.__aiBusyUntil && Date.now() < window.__aiBusyUntil) return; // мозг перегружен — не дёргаем его зря
   if (!autoOn || busy || !sample || speaking || mode !== 'face' || sleeping) return;
   const go = why => { if (autoCount >= 6) { goSleep(); return; } autoCount++; ask(why, true); };
   if (nextAt && now >= nextAt) { nextAt = 0; go('(событие) Прошло немного времени. Ты собирался: ' + (nextWhy || 'продолжить своё занятие') + '.'); return; }
