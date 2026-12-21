@@ -368,10 +368,13 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
             String pkg = r.activityInfo.packageName;
             if (pkg.equals(getPackageName())) continue;
             String label = norm(String.valueOf(r.loadLabel(pm)));
-            String[] have = {label, toLat(label), pkg.toLowerCase(Locale.ROOT)};
+            String[] have = {label, toLat(label).replace("ks", "x"), pkg.toLowerCase(Locale.ROOT)};
             for (String w : want) for (String h : have) {
                 if (w.length() < 2 || h.isEmpty()) continue;
-                int score = h.equals(w) ? 3 : h.contains(w) ? 2 : (w.contains(h) && h.length() > 2) ? 1 : 0;
+                // похоже по-настоящему: совпало целиком или одно слово почти целиком содержит другое
+                int score = h.equals(w) ? 3
+                        : (h.contains(w) && w.length() >= 4 && w.length() * 10 >= h.length() * 6) ? 2
+                        : (w.contains(h) && h.length() >= 4 && h.length() * 10 >= w.length() * 6) ? 1 : 0;
                 if (score > bestScore) { bestScore = score; bestPkg = pkg; }
             }
         }
@@ -398,7 +401,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
             else if (ch == 'я') b.append("ya"); else if (ch == 'э') b.append("e");
             else if (ch == 'ъ' || ch == 'ь') { } else b.append(ch);
         }
-        return b.toString();
+        return b.toString().replace("ks", "x"); // «роблокс» = «roblox»
     }
 
     // ---------- мост для страницы ----------

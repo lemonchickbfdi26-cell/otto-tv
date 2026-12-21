@@ -55,13 +55,17 @@ final class AiClient {
         JSONObject body = new JSONObject();
         body.put("model", model);
         JSONArray msgs = new JSONArray();
-        msgs.put(new JSONObject().put("role", "user").put("content", prompt));
+        int k = prompt.indexOf("<<<DYN>>>");
+        if (k >= 0) { // правила — системным сообщением (не меняются и кэшируются), ситуация — от сэра
+            msgs.put(new JSONObject().put("role", "system").put("content", prompt.substring(0, k)));
+            msgs.put(new JSONObject().put("role", "user").put("content", prompt.substring(k + 9)));
+        } else msgs.put(new JSONObject().put("role", "user").put("content", prompt));
         body.put("messages", msgs);
         body.put("stream", false);
         body.put("format", "json");
         body.put("keep_alive", "30m"); // держать модель в видеокарте полчаса — ответы быстрее
         if (noThink) body.put("think", false);
-        body.put("options", new JSONObject().put("num_ctx", 8192).put("temperature", 0.85).put("num_predict", 1400));
+        body.put("options", new JSONObject().put("num_ctx", 12288).put("temperature", 0.85).put("num_predict", 1400));
 
         HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/chat").openConnection();
         h.setConnectTimeout(5000);

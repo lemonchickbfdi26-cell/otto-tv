@@ -118,6 +118,12 @@
     },
     action: function (a) {
       if (!a || typeof a !== 'object' || !a['do']) return;
+      if (a['do'] === 'app' || a['do'] === 'channel') {
+        try {
+          var ch = JSON.parse(A.channels()), q = String(a.arg || '').toLowerCase().replace(/ё/g, 'е').trim();
+          for (var n in ch) if (q && (n === q || n.indexOf(q) === 0 && q.length >= 3 || q.indexOf(n) >= 0 && n.length >= 3)) { A.action('url', ch[n]); return; }
+        } catch (e) {}
+      }
       var r = A.action(String(a['do']), String(a.arg || ''));
       if (r === 'notfound') showErr('Не нашёл приложение «' + a.arg + '».');
     }
@@ -132,7 +138,11 @@
         return new Promise(function (res, rej) {
           var id = 'a' + (++seq); pend[id] = { res: res, rej: rej };
           setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 120000);
-          A.ai(id, String(prompt) + ACTIONS + chanLine());
+          var P = String(prompt), k = P.indexOf('<<<DYN>>>');
+          // неизменная часть впереди (её ИИ на ноутбуке запоминает между запросами), меняющаяся — в конце
+          if (k >= 0) P = P.slice(0, k) + ACTIONS + '<<<DYN>>>' + P.slice(k + 9) + chanLine();
+          else P = P + ACTIONS + chanLine();
+          A.ai(id, P);
         });
       });
       if (name === 'tts') return Promise.resolve({
