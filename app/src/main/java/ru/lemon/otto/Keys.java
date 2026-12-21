@@ -57,6 +57,21 @@ final class Keys {
         return k;
     }
 
+    /** Ключ Groq: R001/groq.txt, папка приложения или настройки. */
+    static String groqKey(Context c) {
+        String k = read(new File(new File(Environment.getExternalStorageDirectory(), DIR), "groq.txt"));
+        if (k.isEmpty()) {
+            File own = c.getExternalFilesDir(null);
+            if (own != null) k = read(new File(own, "groq.txt"));
+        }
+        if (k.isEmpty()) k = prefs(c).getString("groq", "");
+        return k;
+    }
+
+    static void saveGroq(Context c, String key) {
+        prefs(c).edit().putString("groq", clean(key)).apply();
+    }
+
     static String cleanB64(String s) {
         if (s == null) return "";
         s = s.trim();
@@ -89,11 +104,14 @@ final class Keys {
             if (!k.exists()) new FileOutputStream(k).close();
             File g = new File(d, "giga.txt");
             if (!g.exists()) new FileOutputStream(g).close();
+            File q = new File(d, "groq.txt");
+            if (!q.exists()) new FileOutputStream(q).close();
             File r = new File(d, "ПРОЧТИ.txt");
             if (!r.exists()) {
                 FileOutputStream o = new FileOutputStream(r);
                 o.write(("Вставь ключ Z.ai одной строкой в key.txt и сохрани.\n"
                         + "Ключ авторизации GigaChat — одной строкой в giga.txt.\n"
+                        + "Ключ Groq (gsk_...) — одной строкой в groq.txt.\n"
                         + "Отто перечитывает файл при каждом запросе — перезапускать не нужно.\n").getBytes("UTF-8"));
                 o.close();
             }

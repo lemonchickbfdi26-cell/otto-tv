@@ -19,34 +19,37 @@ final class AiClient {
     static final String ZAI = "https://api.z.ai/api/paas/v4/chat/completions";
     static final String POLL = "https://text.pollinations.ai/openai";
     static final String GIGA = "giga";
+    static final String GROQ = "https://api.groq.com/openai/v1/chat/completions";
 
     static final class Result {
         boolean ok; String text = ""; String provider = ""; String error = "";
     }
 
     static Result ask(Context c, String prompt) {
-        String key = Keys.zaiKey(c), giga = Keys.gigaKey(c);
-        boolean hasGiga = !giga.isEmpty();
+        String key = Keys.zaiKey(c), giga = Keys.gigaKey(c), groq = Keys.groqKey(c);
+        boolean hasGiga = !giga.isEmpty(), hasGroq = !groq.isEmpty(), hasBackup = hasGiga || hasGroq;
         StringBuilder errs = new StringBuilder();
         // {адрес, модель, имя}: Z.ai быстрый → GigaChat без очереди → запасные
         String[][] chain = {
                 {ZAI, "glm-4.5-flash", "GLM-4.5"},
+                {GROQ, "moonshotai/kimi-k2-instruct-0905", "Groq Kimi"},
+                {GROQ, "llama-3.3-70b-versatile", "Groq Llama"},
                 {GIGA, "GigaChat-2-Max", "GigaChat Max"},
                 {GIGA, "GigaChat-2", "GigaChat Lite"},
                 {ZAI, "glm-4.7-flash", "GLM-4.7"},
                 {POLL, "openai", "Pollinations"}
         };
-        boolean badKey = key.isEmpty(), badGiga = !hasGiga;
+        boolean badKey = key.isEmpty(), badGiga = !hasGiga, badGroq = !hasGroq;
         for (String[] p : chain) {
-            boolean zai = p[0].equals(ZAI), gc = p[0].equals(GIGA);
-            if (zai && badKey || gc && badGiga) continue;
+            boolean zai = p[0].equals(ZAI), gc = p[0].equals(GIGA), gq = p[0].equals(GROQ);
+            if (zai && badKey || gc && badGiga || gq && badGroq) continue;
             try {
                 Result r;
                 try {
-                    r = call(p[0], p[1], zai ? key : gc ? giga : null, prompt);
+                    r = call(p[0], p[1], zai ? key : gc ? giga : gq ? groq : null, prompt);
                 } catch (HttpErr e) {
                     // без GigaChat подождать и повторить; с ним — сразу к следующему, без ожидания
-                    if (hasGiga || gc || e.code != 429 && e.code < 500) throw e;
+                    if (hasBackup || !zai || e.code != 429 && e.code < 500) throw e;
                     Thread.sleep(2500);
                     r = call(p[0], p[1], zai ? key : null, prompt);
                 }
@@ -55,6 +58,7 @@ final class AiClient {
             } catch (HttpErr e) {
                 errs.append(p[2]).append(": ").append(e.code).append(e.zaiCode.isEmpty() ? "" : "/" + e.zaiCode).append("; ");
                 if (zai && e.code == 401) badKey = true;
+                if (gq && (e.code == 401 || e.code == 403)) badGroq = true;
                 if (gc && (e.code == 401 || e.code == 400 && p[1].equals("GigaChat-2"))) badGiga = true;
             } catch (Exception e) {
                 errs.append(p[2]).append(": ").append(e.getClass().getSimpleName()).append("; ");
@@ -63,7 +67,7 @@ final class AiClient {
         }
         Result r = new Result();
         r.ok = false;
-        r.error = key.isEmpty() && !hasGiga ? "нет ключей; " + errs : errs.toString();
+        r.error = key.isEmpty() && !hasBackup ? "нет ключей; " + errs : errs.toString();
         return r;
     }
 
@@ -94,7 +98,7 @@ final class AiClient {
 
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
-        h.setReadTimeout(zai ? 16000 : 25000);
+        h.setReadTimeout(zai ? 16000 : 20000);
         h.setRequestMethod("POST");
         h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json; charset=utf-8");

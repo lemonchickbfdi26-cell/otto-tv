@@ -16,4 +16,4 @@ body.app.ov #c{filter:drop-shadow(0 0 3px rgba(0,0,0,.85));opacity:.92}
 body.app.ov #hint,body.app.ov #heard,body.app.ov #gif{display:none!important}
 body.app #wrap{transition:opacity .6s}
 body.app.ovfade #wrap,body.app.ovfade #say{opacity:0;transition:opacity .6s}
-#gigaIn{flex:1 1 220px;font:inherit;font-size:16px;color:var(--ink);background:#141424;border:1px solid #33335a;border-radius:10px;min-height:44px;padding:8px 12px}
+#gigaIn,#groqIn{flex:1 1 220px;font:inherit;font-size:16px;color:var(--ink);background:#141424;border:1px solid #33335a;border-radius:10px;min-height:44px;padding:8px 12px}
