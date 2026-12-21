@@ -20,8 +20,32 @@
     'Чтобы ты запомнил новый канал или передачу, сэр открывает его в KION и жмёт «Поделиться» → otto.' +
     '\nХарактер: ты вежливый, но гордый и обидчивый; на хамство можешь огрызнуться и разозлиться, а не терпеть. Отвечай по-русски, грамотно, 1–2 фразы.';
 
+  function nrm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[.,!?«»"'’\-–—_:;()]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  // «как звучит»: латиница → кириллица, буквы по названиям («эс тэ эс» → «стс»)
+  var LAT = {a:'а',b:'б',c:'с',d:'д',e:'е',f:'ф',g:'г',h:'х',i:'и',j:'дж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'к',r:'р',s:'с',t:'т',u:'у',v:'в',w:'в',x:'кс',y:'й',z:'з'};
+  var NAMES = {'эс':'с','тэ':'т','те':'т','вэ':'в','ве':'в','ха':'х','эн':'н','эм':'м','бэ':'б','бе':'б','дэ':'д','де':'д','пэ':'п','пе':'п','эр':'р','эф':'ф','эл':'л','ка':'к','зэ':'з','же':'ж','гэ':'г','ге':'г'};
+  function snd(x) {
+    var w = nrm(x).replace(/[a-z]/g, function (c) { return LAT[c]; }).split(' ');
+    var out = [], acc = '';
+    for (var i = 0; i < w.length; i++) {
+      if (NAMES[w[i]]) { acc += NAMES[w[i]]; continue; }
+      if (acc) { out.push(acc); acc = ''; } out.push(w[i]);
+    }
+    if (acc) out.push(acc);
+    return out.join(' ');
+  }
+  function dice(a, b) {
+    a = a.replace(/ /g, ''); b = b.replace(/ /g, '');
+    if (a === b) return 1; if (a.length < 2 || b.length < 2) return 0;
+    var m = {}, n = 0, i;
+    for (i = 0; i < a.length - 1; i++) { var g = a.substr(i, 2); m[g] = (m[g] || 0) + 1; }
+    for (i = 0; i < b.length - 1; i++) { var h = b.substr(i, 2); if (m[h] > 0) { m[h]--; n++; } }
+    return 2 * n / (a.length + b.length - 2);
+  }
+  window.__snd = snd; window.__dice = dice;
   function el(id) { return document.getElementById(id); }
   function chanLine() {
+    if (window.__lite) return '\nКаналы KION включает программа сама. О написании названий не спорь.';
     try { var n = Object.keys(JSON.parse(A.channels())); return n.length ? '\nТы помнишь каналы и передачи: ' + n.join(', ') + '.' : ''; } catch (e) { return ''; }
   }
   function note(t) { var n = el('aiNote'); if (n) n.textContent = t; }
@@ -82,16 +106,23 @@
     _overlay: function (on) {
       window.__ov = on; ovLast = Date.now();
       document.body.classList.toggle('ov', on);
+      if (on) document.body.classList.remove('dbg');
       document.body.classList.remove('ovfade');
     },
-    _panel: function () { document.body.classList.toggle('dbg'); },
+    _summoned: function () { convUntil = Date.now() + 12000; ovLast = Date.now(); },
+    _panel: function () {
+      if (window.__ov) { A.hideOverlay(); return; }
+ document.body.classList.toggle('dbg'); },
     // Понять простую команду без ИИ: «открой кион», «включи на ютубе котиков», «найди в интернете…», «домой»
     runPending: function () { var f = O._pend; O._pend = null; clearTimeout(O._pendT); if (f) f(); },
     later: function (f) { O._pend = f; clearTimeout(O._pendT); O._pendT = setTimeout(O.runPending, 15000); },
     intent: function (text) {
-      var t = ' ' + String(text).toLowerCase().replace(/ё/g, 'е').replace(/[.,!?«»"]/g, ' ') + ' ';
+      var t = ' ' + nrm(text) + ' ';
       t = t.replace(WAKE, ' ').replace(/\s+/g, ' ');
       var m, r;
+      if (window.__ov && / (уйди|уходи|спрячься|исчезни|свободен|скройся|не мешай|отстань|брысь|пока|прячься) /.test(t)) {
+        O.later(function () { A.hideOverlay(); }); return 'спрятаться с экрана';
+      }
       if (/(выключи|закрой|убери|хватит)\s+(кион|kion|ютуб|youtube|видео|фильм|кино)|\sдомой\s|вернись на (свой )?экран/.test(t)) {
         if (fg && !window.__ov) return null; // и так дома
         O.later(function () { A.action('home', ''); }); return 'вернуться на свой экран';
@@ -107,11 +138,26 @@
       // запомненные каналы и передачи — только точное совпадение слова («включи СТС», «поставь Симпсонов»)
       try {
         var ch = JSON.parse(A.channels()), best = '', bestUrl = '';
-        for (var name in ch) {
-          if (name.length < 3) continue;
+        for (var raw in ch) {
+          var name = nrm(raw); if (name.length < 3) continue;
           var hit = t.indexOf(' ' + name + ' ') >= 0;
           if (!hit && name.length >= 6 && name.indexOf(' ') < 0) hit = t.indexOf(' ' + name.slice(0, name.length - 2)) >= 0; // склонения: «симпсонов»
-          if (hit && name.length > best.length) { best = name; bestUrl = ch[name]; }
+          if (hit && name.length > best.length) { best = name; bestUrl = ch[raw]; }
+        }
+        // не нашли точно — ищем похожее: голос пишет «ВХС кадетский» вместо «VHS-детский», «эс тэ эс» вместо «СТС»
+        if (!best) {
+          var mq = t.match(/(?:включи|поставь|покажи|открой|переключи(?:сь)?(?: на)?|хочу|давай)\s+(.+)/);
+          if (mq) {
+            var q = snd(mq[1].replace(/ (мне|канал|телеканал|пожалуйста|плиз|на|в|кион|kion|программу|передачу) /g, ' ').replace(/^(мне|канал|телеканал|на) /, '')).split(' ').filter(Boolean);
+            var bs = 0;
+            for (var r2 in ch) {
+              var ck = snd(r2), cn = ck.split(' ').length, sc = 0;
+              for (var w = Math.max(1, cn - 1); w <= cn + 1; w++)
+                for (var i = 0; i + w <= q.length; i++) sc = Math.max(sc, dice(ck, q.slice(i, i + w).join(' ')));
+              if (sc > bs) { bs = sc; best = r2; bestUrl = ch[r2]; }
+            }
+            if (bs < 0.62) best = '';
+          }
         }
         if (best && /(включи|поставь|покажи|открой|хочу|давай|переключи)/.test(t)) { O.later(function () { A.action('url', bestUrl); }); return 'включить «' + best + '»'; }
       } catch (e) {}
@@ -220,7 +266,7 @@
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
     box.innerHTML = '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen3.5:4b">' +
-      '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="kionLoad" type="button">Загрузить каналы KION</button><button id="landT" type="button">Всё лёжа: вкл</button><button id="micT" type="button">Микрофон: вкл</button>' +
+      '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="kionLoad" type="button">Загрузить каналы KION</button><button id="landT" type="button">Всё лёжа: вкл</button><button id="micT" type="button">Микрофон: вкл</button><button id="bgT" type="button">Слушать поверх видео: выкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
     var stat = document.createElement('p'); stat.className = 'note'; stat.id = 'stat'; p.appendChild(stat);
@@ -230,13 +276,15 @@
         var s = JSON.parse(A.status());
         listenOn = s.listen; landOn = s.landscape !== false; el('landT').textContent = 'Всё лёжа: ' + (landOn ? 'вкл' : 'выкл');
         el('micT').textContent = 'Микрофон: ' + (s.listen ? 'вкл' : 'выкл');
+        bgOn = !!s.bgListen; el('bgT').textContent = 'Слушать поверх видео: ' + (bgOn ? 'вкл' : 'выкл');
         stat.textContent = 'Свой ИИ: ' + (s.local || 'не настроен — впиши в панели или в ' + s.localPath) +
           ' · сейчас думает: ' + (O.provider || '—') + ' · распознавание речи: ' + (s.mic ? 'есть' : 'нет') +
           ' · голос: ' + (s.tts ? (s.ttsRu ? 'русский' : 'нет русского голоса!') : 'загружается') + ' · Android ' + s.android;
         if (s.local && !el('localIn').value) el('localIn').placeholder = s.local;
       } catch (e) {}
     }
-    var landOn = true;
+    var landOn = true, bgOn = false;
+    el('bgT').onclick = function () { bgOn = !bgOn; A.bgListen(bgOn); el('bgT').textContent = 'Слушать поверх видео: ' + (bgOn ? 'вкл' : 'выкл'); };
     el('landT').onclick = function () { landOn = !landOn; A.landscape(landOn); el('landT').textContent = 'Всё лёжа: ' + (landOn ? 'вкл' : 'выкл'); };
     el('kionLoad').onclick = function () { A.importKion(); note('Загружаю каналы KION…'); };
     el('localSave').onclick = function () { A.setLocal(el('localIn').value.trim()); showStat(); note('Свой ИИ сохранён.'); };

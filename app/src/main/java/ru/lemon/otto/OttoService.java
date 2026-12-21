@@ -23,18 +23,25 @@ public class OttoService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "summon".equals(intent.getAction())) {
+            if (MainActivity.inst != null) MainActivity.inst.summon();
+            else startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return START_STICKY;
+        }
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            nm.createNotificationChannel(new NotificationChannel("otto", "Отто слушает", NotificationManager.IMPORTANCE_MIN));
+            nm.createNotificationChannel(new NotificationChannel("otto", "Отто слушает", NotificationManager.IMPORTANCE_LOW));
             b = new Notification.Builder(this, "otto");
         } else {
             b = new Notification.Builder(this);
-            b.setPriority(Notification.PRIORITY_MIN);
+            b.setPriority(Notification.PRIORITY_LOW);
         }
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         int pf = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
-        b.setContentTitle("otto").setContentText("Слушаю. Скажи «Отто, вернись».")
+        PendingIntent call = PendingIntent.getService(this, 1, new Intent(this, OttoService.class).setAction("summon"), pf);
+        b.addAction(new Notification.Action.Builder(R.drawable.ic_otto, "Позвать / спрятать Отто", call).build());
+        b.setContentTitle("otto").setContentText("Нажми «Позвать Отто» — лицо появится поверх видео")
                 .setSmallIcon(R.drawable.ic_otto).setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, open, pf));
         startForeground(1, b.build());

@@ -52,10 +52,32 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
     private final AudioManager.OnAudioFocusChangeListener focusL = f -> { };
     private boolean ducking = false;
     private String pendingHeard = null;
+    static MainActivity inst;
+
+    /** Слушать ли микрофон, пока открыт KION/YouTube. Выкл: иначе распознаватель ставит видео на паузу. */
+    private boolean bgListen() { return Keys.prefs(this).getBoolean("bgListen", false); }
+
+    private boolean micAllowed() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                && Keys.prefs(this).getBoolean("listen", true);
+    }
+
+    /** Кнопка в шторке: лицо поверх видео и слушает; если уже на экране — прячет. */
+    void summon() {
+        ui.post(() -> {
+            if (foreground) return;
+            if (overlay) { hideOverlay(false); return; }
+            if (showOverlay()) {
+                if (micAllowed()) voice.setEnabled(true);
+                js("window.__otto&&__otto._summoned()");
+            } else bringHome();
+        });
+    }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        inst = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
@@ -142,10 +164,12 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         super.onPause();
         foreground = false;
         voice.setMuteMusic(false);
+        if (!overlay && !bgListen()) voice.setEnabled(false); // не мешаем видео
         js("window.__otto&&__otto._fg(false)");
     }
 
     @Override protected void onDestroy() {
+        if (inst == this) inst = null;
         voice.shutdown();
         voice.unmute();
         speaker.shutdown();
@@ -268,6 +292,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         try { wm().removeView(web); } catch (Exception ignored) { }
         js("window.__otto&&__otto._overlay(false)");
         reattach();
+        if (!toActivity && !foreground && !bgListen()) voice.setEnabled(false);
     }
 
     private void reattach() {
@@ -452,6 +477,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         @JavascriptInterface public void importKion() { MainActivity.this.importKion(true); }
 
+        @JavascriptInterface public void bgListen(boolean on) { Keys.prefs(MainActivity.this).edit().putBoolean("bgListen", on).apply(); }
+
         @JavascriptInterface public void landscape(boolean on) {
             Keys.prefs(MainActivity.this).edit().putBoolean("landscape", on).apply();
             try { OttoService.start(MainActivity.this); } catch (Exception ignored) { }
@@ -463,7 +490,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
                 return new JSONObject()
                         .put("local", loc == null ? "" : loc[0].replace("http://", "") + " " + loc[1])
                         .put("localPath", Keys.localFile().getAbsolutePath())
-                        .put("landscape", Keys.prefs(MainActivity.this).getBoolean("landscape", true))
+                        .put("landscape", Keys.prefs(MainActivity.this).getBoolean("landscape", true)).put("bgListen", MainActivity.this.bgListen())
                         .put("mic", voice.available())
                         .put("listen", voice.isEnabled())
                         .put("tts", speaker.ready())
