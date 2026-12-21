@@ -158,6 +158,14 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
     private void handleIntent(Intent i) {
         if (i == null) return;
+        if (Intent.ACTION_SEND.equals(i.getAction())) { // «Поделиться» → запомнить канал/передачу
+            String name = Channels.learn(this, i.getStringExtra(Intent.EXTRA_SUBJECT), i.getStringExtra(Intent.EXTRA_TEXT));
+            i.setAction(Intent.ACTION_MAIN);
+            String ev = name == null ? "(событие) Сэр поделился с тобой чем-то, но ты не нашёл там ссылку."
+                    : "(событие) Сэр показал тебе «" + name + "» — ты запомнил его и теперь включишь по просьбе «Отто, включи " + name + "». Коротко подтверди.";
+            if (pageReady) js("window.__otto&&__otto._event(" + JSONObject.quote(ev) + ")");
+            return;
+        }
         String t = i.getStringExtra("heard");
         if (t == null) return;
         i.removeExtra("heard");
@@ -293,6 +301,16 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
                     launch(view("https://m.youtube.com/results?search_query=" + URLEncoder.encode(a, "UTF-8")));
                     return "ok";
                 }
+                case "url": { // открыть ссылку в KION, если он умеет такие ссылки, иначе в браузере
+                    Intent v = view(a);
+                    Intent k = findApp("kion");
+                    if (k != null && k.getComponent() != null) {
+                        Intent kv = view(a).setPackage(k.getComponent().getPackageName());
+                        if (kv.resolveActivity(getPackageManager()) != null) v = kv;
+                    }
+                    launch(v);
+                    return "ok";
+                }
                 case "home":
                     bringHome();
                     return "ok";
@@ -408,6 +426,10 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         @JavascriptInterface public String action(String kind, String arg) { return doAction(kind, arg); }
 
         @JavascriptInterface public void setLocal(String v) { Keys.saveLocal(MainActivity.this, v); }
+
+        @JavascriptInterface public String channels() { return Channels.all(MainActivity.this).toString(); }
+
+        @JavascriptInterface public void forget(String name) { Channels.forget(MainActivity.this, name); }
 
         @JavascriptInterface public String status() {
             try {

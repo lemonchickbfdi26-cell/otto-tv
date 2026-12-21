@@ -15,10 +15,14 @@
     'Открывая что-то, коротко скажи об этом. Когда сэр скажет «Отто, вернись», ты снова на экране. Иначе поле action не пиши.' +
     '\nВАЖНО: если сэр о чём-то просит (включить, открыть, найти, рассказать) — сначала выполни просьбу, а обиды и ворчание потом. ' +
     'Никогда не повторяй свои прошлые фразы и шутки из «Последних реплик» — каждый раз говори по-новому, другими словами.' +
-    '\nKION — онлайн-кинотеатр МТС с фильмами и сериалами, приложение на тебе; YouTube — видео.' +
-    '\nХарактер: ты вежливый, но гордый и обидчивый; на хамство можешь огрызнуться и разозлиться, а не терпеть. Но НИКОГДА не оскорбляй сэра (никаких «тупите», «глупо», «дурак») — ворчи остроумно, а не грубо. Отвечай по-русски, грамотно, 1–2 фразы.';
+    '\nKION — онлайн-кинотеатр МТС с фильмами и сериалами, приложение на тебе; YouTube — видео. ' +
+    'Чтобы ты запомнил новый канал или передачу, сэр открывает его в KION и жмёт «Поделиться» → otto.' +
+    '\nХарактер: ты вежливый, но гордый и обидчивый; на хамство можешь огрызнуться и разозлиться, а не терпеть. Отвечай по-русски, грамотно, 1–2 фразы.';
 
   function el(id) { return document.getElementById(id); }
+  function chanLine() {
+    try { var n = Object.keys(JSON.parse(A.channels())); return n.length ? '\nТы помнишь каналы и передачи: ' + n.join(', ') + '.' : ''; } catch (e) { return ''; }
+  }
   function note(t) { var n = el('aiNote'); if (n) n.textContent = t; }
   var heardT = 0;
   function showHeard(t, fin, ok) {
@@ -73,6 +77,7 @@
       if (dictStateCb) dictStateCb({ state: st === 'listening' || st === 'hearing' ? 'listening' : 'idle' });
     },
     _fg: function (v) { fg = v; },
+    _event: function (t) { if (finalCb) finalCb({ text: t }); },
     _overlay: function (on) {
       window.__ov = on; ovLast = Date.now();
       document.body.classList.toggle('ov', on);
@@ -95,6 +100,13 @@
       if ((m = t.match(/(?:найди|поищи|загугли)\s+(?:в\s+)?(?:интернете|сети|гугле|яндексе)\s+(.+)/))) {
         A.action('web', m[1].trim()); return 'открыла поиск «' + m[1].trim() + '»';
       }
+      // запомненные каналы и передачи: «включи СТС», «поставь Симпсонов»
+      try {
+        var ch = JSON.parse(A.channels()), best = '', bestUrl = '';
+        for (var name in ch) if (name.length > best.length && t.indexOf(' ' + name) >= 0) { best = name; bestUrl = ch[name]; }
+        if (!best) for (var nm in ch) { var stem = nm.slice(0, Math.max(3, nm.length - 2)); if (stem.length > best.length && t.indexOf(' ' + stem) >= 0) { best = nm; bestUrl = ch[nm]; } }
+        if (best && /(включи|поставь|покажи|открой|хочу|давай|переключи)/.test(t)) { A.action('url', bestUrl); return 'включила «' + best + '»'; }
+      } catch (e) {}
       if (/(кион|kion|кинотеатр|посмотреть (фильм|кино|сериал)|хочу (фильм|кино|сериал))/.test(t)) {
         r = A.action('app', 'KION'); if (r === 'ok') return 'открыла KION';
       }
@@ -119,7 +131,7 @@
         return new Promise(function (res, rej) {
           var id = 'a' + (++seq); pend[id] = { res: res, rej: rej };
           setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 120000);
-          A.ai(id, String(prompt) + ACTIONS);
+          A.ai(id, String(prompt) + ACTIONS + chanLine());
         });
       });
       if (name === 'tts') return Promise.resolve({
