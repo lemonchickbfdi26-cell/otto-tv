@@ -86,6 +86,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
             }
             @Override public void onPageFinished(WebView v, String url) {
                 pageReady = true;
+                ui.postDelayed(() -> importKion(false), 20000); // пока лицо загружается — тихо подтянуть каналы
                 if (pendingHeard != null) { heardToJs(pendingHeard, true, true); pendingHeard = null; }
             }
         });
@@ -289,6 +290,18 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         ui.post(() -> { try { startActivity(i); } catch (Exception ignored) { } });
     }
 
+    /** Загрузить каналы KION: при запуске раз в день сам, по просьбе — сразу. */
+    private void importKion(final boolean say) {
+        long at = Keys.prefs(this).getLong("kionAt", 0);
+        if (!say && System.currentTimeMillis() - at < 86400000L) return;
+        new Thread(() -> {
+            int n = Channels.importKion(MainActivity.this);
+            String ev = n > 0 ? "(событие) Ты загрузил из KION " + n + " телеканалов — теперь сэр может просто сказать «Отто, включи …». Коротко похвастайся."
+                    : "(событие) Ты попытался загрузить список каналов KION, но новых не нашёл (или сайт не ответил). Коротко скажи об этом.";
+            if (say || n > 0) js("window.__otto&&__otto._event(" + JSONObject.quote(ev) + ")");
+        }).start();
+    }
+
     // ---------- действия ----------
     private String doAction(String kind, String arg) {
         String a = arg == null ? "" : arg.trim();
@@ -430,6 +443,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         @JavascriptInterface public String channels() { return Channels.all(MainActivity.this).toString(); }
 
         @JavascriptInterface public void forget(String name) { Channels.forget(MainActivity.this, name); }
+
+        @JavascriptInterface public void importKion() { MainActivity.this.importKion(true); }
 
         @JavascriptInterface public String status() {
             try {

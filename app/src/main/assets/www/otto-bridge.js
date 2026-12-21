@@ -100,6 +100,7 @@
       if ((m = t.match(/(?:найди|поищи|загугли)\s+(?:в\s+)?(?:интернете|сети|гугле|яндексе)\s+(.+)/))) {
         A.action('web', m[1].trim()); return 'открыла поиск «' + m[1].trim() + '»';
       }
+      if (/(загрузи|обнови|скачай|найди)\s+(все\s+)?каналы/.test(t)) { A.importKion(); return 'начала загружать список каналов KION, ответ придёт отдельно'; }
       // запомненные каналы и передачи: «включи СТС», «поставь Симпсонов»
       try {
         var ch = JSON.parse(A.channels()), best = '', bestUrl = '';
@@ -201,7 +202,7 @@
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
     box.innerHTML = '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen3.5:4b">' +
-      '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="micT" type="button">Микрофон: вкл</button>' +
+      '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="kionLoad" type="button">Загрузить каналы KION</button><button id="micT" type="button">Микрофон: вкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
     var stat = document.createElement('p'); stat.className = 'note'; stat.id = 'stat'; p.appendChild(stat);
@@ -217,6 +218,7 @@
         if (s.local && !el('localIn').value) el('localIn').placeholder = s.local;
       } catch (e) {}
     }
+    el('kionLoad').onclick = function () { A.importKion(); note('Загружаю каналы KION…'); };
     el('localSave').onclick = function () { A.setLocal(el('localIn').value.trim()); showStat(); note('Свой ИИ сохранён.'); };
     el('micT').onclick = function () { A.listen(!listenOn); setTimeout(showStat, 300); };
     el('pClose').onclick = O._panel;
