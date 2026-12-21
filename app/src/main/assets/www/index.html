@@ -510,9 +510,10 @@ try { const all = JSON.parse(localStorage.getItem('r001_custom') || '{}'); Objec
 const MASK_IDS = {'013':1,'014':1,'015':1,'016':1,'017':1,'018':1};
 function applyLook(l){
   if (!l || typeof l !== 'object') return;
-  if ('bow' in l) { const b = String(l.bow); if (['087','091','092','088','089'].includes(b)) { LOOK.bow = b; bowOff = false; } else if (b === 'none' || l.bow === null || l.bow === false) bowOff = true; }
-  if ('brow' in l) LOOK.brow = !!l.brow;
-  if (l.leftPupil) { const p = String(l.leftPupil).padStart(3, '0'); if (CAT.pupils[p]) LOOK.leftPupil = p; }
+  if ('bow' in l && /бабоч|галстук|бант/i.test(window.__lastUser || '')) { const b = String(l.bow); if (['087','091','092','088','089'].includes(b)) { LOOK.bow = b; bowOff = false; } else if (b === 'none' || l.bow === null || l.bow === false) bowOff = true; }
+  if ('brow' in l && /бров/i.test(window.__lastUser || '')) LOOK.brow = !!l.brow;
+  const U = window.__lastUser || ''; // постоянную внешность меняем, только если сэр сам об этом попросил
+  if (l.leftPupil && /глаз|зрач|гипно|спирал|кольц/i.test(U)) { const p = String(l.leftPupil).padStart(3, '0'); if (CAT.pupils[p]) LOOK.leftPupil = p; }
   if (l.face) { const f = l.face; LOOK.face = {x: num(f.x, -300, 300, LOOK.face.x), y: num(f.y, -200, 200, LOOK.face.y), rot: num(f.rot, -45, 45, LOOK.face.rot), scale: num(f.scale, .5, 1.4, LOOK.face.scale)}; }
   if (Array.isArray(l.extra)) LOOK.extra = l.extra.slice(0, 4).map(x => { if (!x) return null; const raw = String(x.id || ''); const id = CUSTOM[raw] ? raw : raw.padStart(3, '0'); return (CUSTOM[id] || (MAN[id] && !MASK_IDS[id])) ? {id, slot: SLOTS[x.slot] ? x.slot : null, x: num(x.x, 0, 1200, 600), y: num(x.y, 0, 800, 120), rot: num(x.rot, -30, 30, 0), scale: num(x.scale, .3, 3, 1), flip: !!x.flip} : null; }).filter(Boolean);
   if (l.mouth) LOOK.mouth = {x: num(l.mouth.x, -200, 200, LOOK.mouth.x), y: num(l.mouth.y, -150, 150, LOOK.mouth.y)};
@@ -528,7 +529,7 @@ function build(j){
     const flip = side === 'r' && (o === '005' || o === '006');
     return E(o, m, m ? p : undefined, flip, num(s.x, -40, 40, 0), num(s.y, -40, 40, 0), side === 'l' ? 1 : num(s.size, .5, 1.4, 1)); };
   const b = j.brow || {}, m = j.mouth || {}, w = j.bow || {}, f = j.fx;
-  if (w.show === false) bowOff = true; else if (w.show === true) bowOff = false;
+  if (/бабоч|галстук|бант/i.test(window.__lastUser || '')) { if (w.show === false) bowOff = true; else if (w.show === true) bowOff = false; }
   if (Array.isArray(j.draw)) j.draw.slice(0, 2).forEach(d => d && addCustom(d.name, d.svg, true));
   applyLook(j.look);
   const ps = j.pose || {}; POSE = {x: num(ps.x, -260, 260, 0), y: num(ps.y, -160, 160, 0), rot: num(ps.rot, -25, 25, 0), scale: num(ps.scale, .8, 1.2, 1)};
@@ -600,6 +601,7 @@ async function ask(text, ev){
   busy = true; if (!ev) qEl.value = ''; aiNote.textContent = ''; sayEl.textContent = '...';
   const before = cur; if (!bodies) thinking();
   // простые команды выполняем сразу сами, не надеясь на модель; ИИ только коротко отвечает
+  window.__lastUser = ev ? '' : text;
   const did = !ev && window.__otto ? __otto.intent(text) : null;
   const asked = did ? text + ' [программа уже выполнила: ' + did + '. Коротко и вежливо подтверди это, action не пиши]' : text;
   try {
