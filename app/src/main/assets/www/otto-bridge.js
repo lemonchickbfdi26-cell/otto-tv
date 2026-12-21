@@ -137,7 +137,7 @@
       if (name === 'sample') return Promise.resolve(function (prompt) {
         return new Promise(function (res, rej) {
           var id = 'a' + (++seq); pend[id] = { res: res, rej: rej };
-          setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 120000);
+          setTimeout(function () { if (pend[id]) { delete pend[id]; var e = new Error('timeout'); e.code = 'timeout'; rej(e); } }, 300000);
           var P = String(prompt), k = P.indexOf('<<<DYN>>>');
           // неизменная часть впереди (её ИИ на ноутбуке запоминает между запросами), меняющаяся — в конце
           if (k >= 0) P = P.slice(0, k) + ACTIONS + '<<<DYN>>>' + P.slice(k + 9) + chanLine();

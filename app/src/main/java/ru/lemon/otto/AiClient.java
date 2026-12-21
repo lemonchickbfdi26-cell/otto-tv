@@ -37,7 +37,7 @@ final class AiClient {
             else r.error = "ноутбук ответил " + e.code + ": " + e.getMessage();
         } catch (java.net.SocketTimeoutException e) {
             r = new Result();
-            r.error = "ноутбук думает слишком долго — модель великовата для видеокарты?";
+            r.error = "ноутбук думал дольше 4 минут — модель слишком медленная для этой видеокарты, попробуй qwen3:4b";
         } catch (Exception e) {
             r = new Result();
             r.error = "ноутбук не отвечает (" + e.getClass().getSimpleName() + ") — он включён, Ollama запущен, вы в одном Wi-Fi?";
@@ -65,11 +65,11 @@ final class AiClient {
         body.put("format", "json");
         body.put("keep_alive", "30m"); // держать модель в видеокарте полчаса — ответы быстрее
         if (noThink) body.put("think", false);
-        body.put("options", new JSONObject().put("num_ctx", 12288).put("temperature", 0.85).put("num_predict", 1400));
+        body.put("options", new JSONObject().put("num_ctx", 10240).put("temperature", 0.85).put("num_predict", 1400));
 
         HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/chat").openConnection();
         h.setConnectTimeout(5000);
-        h.setReadTimeout(90000);
+        h.setReadTimeout(240000); // первый ответ после запуска долгий: модель грузится и читает все правила
         h.setRequestMethod("POST");
         h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
