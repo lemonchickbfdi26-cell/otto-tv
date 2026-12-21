@@ -72,6 +72,23 @@ final class Keys {
         prefs(c).edit().putString("groq", clean(key)).apply();
     }
 
+    /** Свой ИИ (Ollama и т.п.): R001/local.txt — «http://192.168.1.5:11434 qwen2.5:7b». */
+    static String[] local(Context c) {
+        String t = raw(new File(new File(Environment.getExternalStorageDirectory(), DIR), "local.txt")).trim();
+        if (t.isEmpty()) t = prefs(c).getString("local", "").trim();
+        if (t.isEmpty()) return null;
+        String[] p = t.split("\\s+");
+        String url = p[0];
+        if (!url.startsWith("http")) url = "http://" + url;
+        if (!url.contains("/v1/")) url = url.replaceAll("/+$", "") + "/v1/chat/completions";
+        String model = p.length > 1 ? p[1] : "qwen2.5:7b";
+        return new String[]{url, model};
+    }
+
+    static void saveLocal(Context c, String v) {
+        prefs(c).edit().putString("local", v == null ? "" : v.trim()).apply();
+    }
+
     static String cleanB64(String s) {
         if (s == null) return "";
         s = s.trim();

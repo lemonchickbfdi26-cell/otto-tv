@@ -27,14 +27,16 @@ final class AiClient {
 
     static Result ask(Context c, String prompt) {
         String key = Keys.zaiKey(c), giga = Keys.gigaKey(c), groq = Keys.groqKey(c);
-        boolean hasGiga = !giga.isEmpty(), hasGroq = !groq.isEmpty(), hasBackup = hasGiga || hasGroq;
+        boolean hasGiga = !giga.isEmpty(), hasGroq = !groq.isEmpty(), hasBackup = hasGiga || hasGroq || Keys.local(c) != null;
         StringBuilder errs = new StringBuilder();
         // {адрес, модель, имя}: Z.ai быстрый → GigaChat без очереди → запасные
         java.util.List<String[]> list = new java.util.ArrayList<>();
+        String[] local = Keys.local(c);
+        if (local != null) list.add(new String[]{local[0], local[1], "Свой ИИ"});
         list.add(new String[]{ZAI, "glm-4.5-flash", "GLM-4.5"});
         if (hasGroq) {
             java.util.List<String> gm = groqModels(groq);
-            if (gm.isEmpty()) errs.append("Groq: не дал список моделей (ключ? VPN?); ");
+            if (gm.isEmpty()) errs.append("Groq: ").append(groqWhy.isEmpty() ? "моделей нет" : groqWhy).append("; ");
             for (String m : gm) list.add(new String[]{GROQ, m, "Groq " + m.replaceAll("^.*/", "")});
         }
         list.add(new String[]{GIGA, "GigaChat-2-Max", "GigaChat Max"});
@@ -79,6 +81,7 @@ final class AiClient {
     private static java.util.List<String> groqCache;
     private static String groqCacheKey = "";
     private static long groqCacheAt = 0;
+    static String groqWhy = "";
     private static final String[] GROQ_PREFER = {"kimi", "llama-4-maverick", "llama-3.3-70b", "llama-4", "qwen", "deepseek", "mistral", "gemma", "gpt-oss", "llama"};
     private static final String[] GROQ_SKIP = {"whisper", "tts", "guard", "playai", "orpheus", "embed", "compound", "distil", "safeguard", "8b", "instant"};
 
@@ -94,6 +97,7 @@ final class AiClient {
             int code = h.getResponseCode();
             String text = readAll(code >= 400 ? h.getErrorStream() : h.getInputStream());
             h.disconnect();
+            if (code >= 400) groqWhy = code + " " + (text.length() > 80 ? text.substring(0, 80) : text);
             if (code < 400) {
                 JSONArray d = new JSONObject(text).getJSONArray("data");
                 for (int i = 0; i < d.length(); i++) {
@@ -102,9 +106,10 @@ final class AiClient {
                     boolean skip = id.isEmpty();
                     for (String k : GROQ_SKIP) if (low.contains(k)) skip = true;
                     if (!skip) all.add(id);
+                if (all.isEmpty() && i == d.length() - 1) groqWhy = "доступных моделей 0 (регион?)";
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception e) { groqWhy = e.getClass().getSimpleName(); }
         java.util.List<String> best = new java.util.ArrayList<>();
         for (String pref : GROQ_PREFER)
             for (String id : all)
@@ -140,7 +145,8 @@ final class AiClient {
 
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
-        h.setReadTimeout(zai ? 12000 : 20000);
+        boolean mine = !zai && !GROQ.equals(url) && !POLL.equals(url);
+        h.setReadTimeout(zai ? 12000 : mine ? 60000 : 20000);
         h.setRequestMethod("POST");
         h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json; charset=utf-8");

@@ -19,7 +19,7 @@
         android:label="otto"
         android:icon="@drawable/ic_otto"
         android:theme="@style/Otto"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"
