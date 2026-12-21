@@ -6,8 +6,8 @@ android {
         applicationId 'ru.lemon.otto'
         minSdk 24
         targetSdk 28
-        versionCode 25
-        versionName '2.5'
+        versionCode 26
+        versionName '2.6'
     }
     signingConfigs {
         debug {

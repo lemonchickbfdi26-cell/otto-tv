@@ -187,8 +187,8 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         if (Intent.ACTION_SEND.equals(i.getAction())) { // «Поделиться» → запомнить канал/передачу
             String name = Channels.learn(this, i.getStringExtra(Intent.EXTRA_SUBJECT), i.getStringExtra(Intent.EXTRA_TEXT));
             i.setAction(Intent.ACTION_MAIN);
-            String ev = name == null ? "(событие) Сэр поделился с тобой чем-то, но ты не нашёл там ссылку."
-                    : "(событие) Сэр показал тебе «" + name + "» — ты запомнил его и теперь включишь по просьбе «Отто, включи " + name + "». Коротко подтверди.";
+            String ev = name == null ? "(событие) Зритель поделился с тобой чем-то, но ты не нашёл там ссылку."
+                    : "(событие) Зритель показал тебе «" + name + "» — ты запомнил его и теперь включишь по просьбе «Отто, включи " + name + "». Коротко подтверди.";
             if (pageReady) js("window.__otto&&__otto._event(" + JSONObject.quote(ev) + ")");
             return;
         }
@@ -322,7 +322,7 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
         if (!say && System.currentTimeMillis() - at < 86400000L) return;
         new Thread(() -> {
             int n = Channels.importKion(MainActivity.this);
-            String ev = n > 0 ? "(событие) Ты загрузил из KION " + n + " телеканалов — теперь сэр может просто сказать «Отто, включи …». Коротко похвастайся."
+            String ev = n > 0 ? "(событие) Ты загрузил из KION " + n + " телеканалов — теперь зритель может просто сказать «Отто, включи …». Коротко похвастайся."
                     : "(событие) Ты попытался загрузить список каналов KION, но новых не нашёл (или сайт не ответил). Коротко скажи об этом.";
             if (say || n > 0) js("window.__otto&&__otto._event(" + JSONObject.quote(ev) + ")");
         }).start();
