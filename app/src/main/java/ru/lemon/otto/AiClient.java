@@ -27,6 +27,7 @@ final class AiClient {
             r.error = "свой ИИ не настроен — впиши адрес ноутбука в панели (кнопка «Назад»)";
             return r;
         }
+        long t0 = System.currentTimeMillis();
         try {
             r = ollama(loc[0], loc[1], prompt, true);
             r.provider = loc[1];
@@ -37,7 +38,10 @@ final class AiClient {
             else r.error = "ноутбук ответил " + e.code + ": " + e.getMessage();
         } catch (java.net.SocketTimeoutException e) {
             r = new Result();
-            r.error = "ноутбук думал дольше 4 минут — модель слишком медленная для этой видеокарты, попробуй qwen3:4b";
+            long sec = (System.currentTimeMillis() - t0) / 1000;
+            r.error = sec < 30
+                    ? "не могу достучаться до ноутбука " + loc[0].replace("http://", "") + " — Ollama запущена и открыта для сети? Проверь в браузере телефона этот адрес"
+                    : "ноутбук думал " + sec + " с и не ответил — модель слишком медленная, попробуй qwen3:4b";
         } catch (Exception e) {
             r = new Result();
             r.error = "ноутбук не отвечает (" + e.getClass().getSimpleName() + ") — он включён, Ollama запущен, вы в одном Wi-Fi?";
