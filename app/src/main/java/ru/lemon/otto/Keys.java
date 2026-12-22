@@ -13,7 +13,7 @@ import java.io.InputStream;
 /** Где взять адрес своего ИИ: панель (в приоритете) или файл R001/local.txt. */
 final class Keys {
     static final String DIR = "R001";
-    static final String DEFAULT_MODEL = "qwen3.5:4b";
+    static final String DEFAULT_MODEL = "qwen2.5:7b";
 
     static File localFile() {
         return new File(new File(Environment.getExternalStorageDirectory(), DIR), "local.txt");
@@ -31,7 +31,7 @@ final class Keys {
         } catch (Exception e) { return ""; }
     }
 
-    /** «192.168.1.5:11434 qwen3.5:4b» → {«http://192.168.1.5:11434», «qwen3.5:4b»}. */
+    /** «192.168.1.5:11434 qwen2.5:7b» → {«http://192.168.1.5:11434», «qwen2.5:7b»}. */
     static String[] local(Context c) {
         String t = prefs(c).getString("local", "").trim();
         if (t.isEmpty()) t = raw(localFile()).trim();
@@ -60,8 +60,30 @@ final class Keys {
             FileOutputStream o = new FileOutputStream(r);
             o.write(("Мозг Отто — свой ИИ на ноутбуке (Ollama).\n"
                     + "Впиши в local.txt одной строкой адрес ноутбука и модель, например:\n"
-                    + "192.168.1.5:11434 qwen3.5:4b\n"
-                    + "Отто перечитывает файл при каждом запросе — перезапускать не нужно.\n").getBytes("UTF-8"));
+                    + "192.168.1.5:11434 qwen2.5:7b\n"
+                    + "Отто перечитывает файл при каждом запросе — перезапускать не нужно.\n"
+                    + "memory.txt — что Отто помнит о тебе, по одному факту в строке. Можно править руками.\n").getBytes("UTF-8"));
+            o.close();
+        } catch (Exception ignored) { }
+    }
+
+    static File memoryFile() {
+        return new File(new File(Environment.getExternalStorageDirectory(), DIR), "memory.txt");
+    }
+
+    /** Память Отто: по факту в строке. Файл главнее — его можно править руками; без доступа к файлам живёт в настройках. */
+    static String memory(Context c) {
+        File f = memoryFile();
+        String t = f.canRead() ? raw(f) : prefs(c).getString("memory", "");
+        return t.startsWith("\uFEFF") ? t.substring(1) : t;
+    }
+
+    static void saveMemory(Context c, String v) {
+        String t = v == null ? "" : v;
+        prefs(c).edit().putString("memory", t).apply();
+        try {
+            FileOutputStream o = new FileOutputStream(memoryFile());
+            o.write(t.getBytes("UTF-8"));
             o.close();
         } catch (Exception ignored) { }
     }

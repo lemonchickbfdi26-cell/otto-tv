@@ -31,12 +31,12 @@ if exist "%LOCALAPPDATA%\Programs\Ollama\ollama app.exe" (
   start "" /min ollama serve
 )
 timeout /t 3 >nul
-echo Скачиваю модель qwen3.5:4b (около 3.4 ГБ, один раз; недокачанное продолжится)...
-ollama pull qwen3.5:4b
+echo Скачиваю модель qwen2.5:7b (около 4.7 ГБ, один раз; недокачанное продолжится)...
+ollama pull qwen2.5:7b
 echo.
 echo ===== Впиши в Отто (панель - "Свой ИИ") одну из строк: =====
 for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4"') do (
-  for /f "tokens=* delims= " %%b in ("%%a") do echo   %%b:11434 qwen3.5:4b
+  for /f "tokens=* delims= " %%b in ("%%a") do echo   %%b:11434 qwen2.5:7b
 )
 echo ============================================================
 echo Ноутбук и планшет должны быть в одной сети Wi-Fi.

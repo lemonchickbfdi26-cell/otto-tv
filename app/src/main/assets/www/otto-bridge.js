@@ -111,7 +111,7 @@
       }
       fg = v;
     },
-    _event: function (t) { if (finalCb) finalCb({ text: t }); },
+    _event: function (t) { if (finalCb) finalCb({ text: t, ev: true }); },
     _overlay: function (on) {
       window.__ov = on; ovLast = Date.now();
       document.body.classList.toggle('ov', on);
@@ -122,6 +122,43 @@
     _panel: function () {
       if (window.__ov) { A.hideOverlay(); return; }
  document.body.classList.toggle('dbg'); },
+    // ---------- память: факты о зрителе, по одному в строке (R001/memory.txt) ----------
+    facts: function () {
+      try { return String(A.memory() || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); } catch (e) { return []; }
+    },
+    addFact: function (f) {
+      f = String(f || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (f.length < 3) return false;
+      var a = O.facts(), n = nrm(f);
+      if (a.some(function (x) { return dice(nrm(x), n) > 0.85; })) return false;
+      a.push(f); if (a.length > 60) a.shift();
+      A.saveMemory(a.join('\n')); return true;
+    },
+    // факт, который заметила сама модель: берём, только если он опирается на слова зрителя, а не выдуман
+    noticed: function (f, said) {
+      if (typeof f !== 'string' || f.length < 6 || f.length > 140 || O.facts().length >= 50) return;
+      var stems = nrm(said).split(' ').filter(function (w) { return w.length >= 4; }).map(function (w) { return w.slice(0, 4); });
+      var hit = nrm(f).split(' ').some(function (w) { return w.length >= 4 && !/^(зрит|хозя)/.test(w) && stems.indexOf(w.slice(0, 4)) >= 0; });
+      if (hit) O.addFact(f);
+    },
+    factsLine: function () {
+      var out = [], n = 0, a = O.facts();
+      for (var i = a.length - 1; i >= 0 && n + a[i].length < 1200; i--) { out.unshift(a[i]); n += a[i].length; }
+      return out.length ? 'Что ты помнишь о зрителе (часть записана его словами, «я» там — это он): ' + out.join('; ') + '.\n' : '';
+    },
+    // «запомни, что…», «забудь, что…», «забудь всё» — сразу, без ИИ
+    memo: function (text) {
+      var t = String(text).replace(WAKE, ' ').replace(/^[\s,.!:—-]+/, '').replace(/\s+/g, ' ').trim(), m;
+      if (/^забудь вс[её]( обо мне| про меня)?[.!]?$/i.test(t)) { A.saveMemory(''); return 'wipe'; }
+      if ((m = t.match(/^запомни[,:]?\s+(?:что\s+)?(.{3,})$/i))) { O.addFact(m[1]); return 'saved'; }
+      if ((m = t.match(/^забудь[,:]?\s+(?:что\s+|про\s+|о том,? что\s+)?(.{3,})$/i))) {
+        var a = O.facts(), q = nrm(m[1]), bi = -1, bs = 0.45;
+        a.forEach(function (x, i) { var y = nrm(x), s = y.indexOf(q) >= 0 ? 1 : dice(y, q); if (s > bs) { bs = s; bi = i; } });
+        if (bi < 0) return 'nofact';
+        a.splice(bi, 1); A.saveMemory(a.join('\n')); return 'forgot';
+      }
+      return null;
+    },
     // Понять простую команду без ИИ: «открой кион», «включи на ютубе котиков», «найди в интернете…», «домой»
     runPending: function () { var f = O._pend; O._pend = null; clearTimeout(O._pendT); if (f) f(); },
     later: function (f) { O._pend = f; clearTimeout(O._pendT); O._pendT = setTimeout(O.runPending, 15000); },
@@ -297,7 +334,7 @@
     // Служебная панель: ключ, микрофон, состояние
     var p = el('panel');
     var box = document.createElement('div'); box.className = 'row'; box.style.marginTop = '10px';
-    box.innerHTML = '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen3.5:4b">' +
+    box.innerHTML = '<input id="localIn" autocomplete="off" placeholder="Свой ИИ: 192.168.1.5:11434 qwen2.5:7b">' +
       '<button id="localSave" type="button">Сохранить свой ИИ</button><button id="kionLoad" type="button">Загрузить каналы KION</button><button id="landT" type="button">Всё лёжа: вкл</button><button id="micT" type="button">Микрофон: вкл</button><button id="bgT" type="button">Слушать поверх видео: выкл</button>' +
       '<button id="pClose" type="button">Закрыть панель</button>';
     p.insertBefore(box, p.firstChild);
@@ -327,7 +364,7 @@
       showStat();
       try {
         var s = JSON.parse(A.status());
-        if (!s.local) showErr('Мозг не подключён: нажми «Назад» и впиши адрес ноутбука с Ollama, например 192.168.1.5:11434 qwen3.5:4b');
+        if (!s.local) showErr('Мозг не подключён: нажми «Назад» и впиши адрес ноутбука с Ollama, например 192.168.1.5:11434 qwen2.5:7b');
         else if (s.tts && !s.ttsRu) showErr('Нет русского голоса: установи «Синтез речи Google» и выбери русский.');
         else if (!s.mic) showErr('Нет распознавания речи: нужно приложение Google.');
       } catch (e) {}

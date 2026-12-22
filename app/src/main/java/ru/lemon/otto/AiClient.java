@@ -41,7 +41,7 @@ final class AiClient {
             long sec = (System.currentTimeMillis() - t0) / 1000;
             r.error = sec < 30
                     ? "не могу достучаться до ноутбука " + loc[0].replace("http://", "") + " — Ollama запущена и открыта для сети? Проверь в браузере телефона этот адрес"
-                    : "ноутбук думал " + sec + " с и не ответил — модель слишком медленная, попробуй qwen3:4b";
+                    : "ноутбук думал " + sec + " с и не ответил — модель слишком медленная, попробуй модель поменьше";
         } catch (Exception e) {
             r = new Result();
             r.error = "ноутбук не отвечает (" + e.getClass().getSimpleName() + ") — он включён, Ollama запущен, вы в одном Wi-Fi?";
@@ -69,7 +69,8 @@ final class AiClient {
         body.put("format", "json");
         body.put("keep_alive", "30m"); // держать модель в видеокарте полчаса — ответы быстрее
         if (noThink) body.put("think", false);
-        int ctx = Math.max(2048, ((int) (prompt.length() / 2.5) + 700 + 511) / 512 * 512); // окно по размеру подсказки: меньше — быстрее
+        // Окно постоянное: если менять num_ctx между запросами, Ollama каждый раз заново загружает модель
+        int ctx = prompt.length() < 9000 ? 4096 : 8192;
         body.put("options", new JSONObject().put("num_ctx", ctx).put("temperature", 0.85).put("num_predict", prompt.length() < 6000 ? 300 : 1400));
 
         HttpURLConnection h = (HttpURLConnection) new URL(base + "/api/chat").openConnection();

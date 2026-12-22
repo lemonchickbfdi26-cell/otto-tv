@@ -395,7 +395,7 @@ if (window.claude && claude.use) {
   claude.use('tts').then(t => { tts = t; if (t) t.onState(st => { if (st.state === 'speaking') speaking = true; else if (st.state === 'idle') speaking = false; }); });
   claude.use('dictation').then(d => { dict = d; if (d) { const b = document.getElementById('bMic'); b.hidden = false;
     d.onPartial(({text}) => { qEl.value = text; });
-    d.onFinal(({text}) => { qEl.value = text; ask(text); });
+    d.onFinal(({text, ev}) => { if (ev) { askEvent(text); return; } qEl.value = text; ask(text); });
     d.onState(({state}) => { b.classList.toggle('on', state === 'listening'); b.textContent = state === 'listening' ? 'Слушаю...' : 'Микрофон'; }); } });
 } else aiNote.textContent = 'ИИ здесь недоступен.';
 
@@ -428,9 +428,10 @@ emotion — ровно одно из: ${LITE_EMO.join(', ')}.
 pose — движение всего лица (необязательно): x -250..250, y -150..150, rot -25..25, scale 0.8..1.2. Ехидство — наклон вбок, смущение — уйти в угол, испуг — scale 0.85, радость и восторг ведущего — подпрыгнуть y -80, scale 1.15.
 Телеканал или передачу — "action":{"do":"channel","arg":"название"}. YouTube — только если зритель сказал «ютуб»: {"do":"youtube","arg":"запрос"}. Открыть приложение — {"do":"app","arg":"название"}. Искать в интернете — только если просят найти: {"do":"web","arg":"запрос"}. KION — онлайн-кинотеатр МТС с телеканалами и фильмами.
 Если просят снять или надеть бабочку — "bow":{"show":false|true}. Уснуть — "mode":"sleep".
+Если зритель сообщил о себе что-то важное надолго (имя, что любит, планы) — добавь "remember":"короткий факт о нём". Просто болтовню не записывай. То, что помнишь, вставляй к месту, а не в каждую фразу.
 <<<DYN>>>
-Прошлая эмоция: ${lastEmo}. ${sleeping ? 'Ты спал.' : ''}${window.__away ? ' Зритель только что вернулся: ' + window.__away + ' мин смотрел что-то в KION или YouTube — это нормально, не обижайся.' : ''}
-Последние реплики: ${history.slice(-6).map(h => (h.who === 'сэр' ? 'зритель' : h.who) + ': ' + h.t).join(' | ') || 'нет'}
+${window.__otto ? __otto.factsLine() : ''}${pastLine()}Прошлая эмоция: ${lastEmo}. ${sleeping ? 'Ты спал.' : ''}${window.__away ? ' Зритель только что вернулся: ' + window.__away + ' мин смотрел что-то в KION или YouTube — это нормально, не обижайся.' : ''}
+Последние реплики: ${history.slice(-8).map(h => (h.who === 'сэр' ? 'зритель' : h.who) + ': ' + h.t).join(' | ') || 'нет'}
 ${ev ? 'Событие' : 'Зритель'}: ${user}`;
 }
 function prompt(user, ev){
@@ -622,35 +623,100 @@ function autonomy(){
   if (nextAt && now >= nextAt) { nextAt = 0; go('(событие) Прошло немного времени. Ты собирался: ' + (nextWhy || 'продолжить своё занятие') + '.'); return; }
   if (!nextAt && now - lastAct > idleWait) { idleWait = 30 + Math.random()*25; go('(событие) Тишина уже ' + Math.round(now - lastAct) + ' секунд, зритель ничего не делает. Займись чем-нибудь сам: поиграй, порисуй, понаблюдай, поскучай, позови зрителя или поспи.'); }
 }
+// ---------- память между запусками: разговор и обиды ----------
+let bootGap = 0, grudge = null, askGen = 0, lastQuick = '';
+try {
+  const s = JSON.parse(localStorage.getItem('otto_past') || 'null');
+  if (s && Array.isArray(s.h)) { history = s.h; grudge = s.g || null; bootGap = Date.now() - (s.t || Date.now()); }
+} catch (e) {}
+function remember(user, say, ev){
+  history.push({who: ev ? 'событие' : 'сэр', t: user.slice(0, 240)}, {who: 'ты', t: say.slice(0, 240) || '(молча)'});
+  history = history.slice(-20); bootGap = 0;
+  savePast();
+}
+function savePast(){ try { localStorage.setItem('otto_past', JSON.stringify({h: history, g: grudge, t: Date.now()})); } catch (e) {} }
+function agoText(ms){ const h = ms/3600000; return h < 1 ? 'меньше часа' : h < 36 ? Math.round(h) + ' ч' : Math.round(h/24) + ' дн.'; }
+function pastLine(){
+  let s = '';
+  if (bootGap > 1200000) s += 'Тебя выключали, вы не виделись ' + agoText(bootGap) + '; последние реплики — из прошлого раза. ';
+  if (grudge && Date.now() - grudge.t > 3*86400000) grudge = null;
+  if (grudge) s += 'Ты ещё немного обижен: ' + agoText(Date.now() - grudge.t) + ' назад зритель сказал «' + grudge.w + '». Можешь разок припомнить; извинится — прости. ';
+  return s ? s + '\n' : '';
+}
+// ---------- мгновенные ответы на команды, без ИИ ----------
+const QUICK = {
+  on: ['Пе-пе-переключаю! «$» — только сегодня!', '«$» — в эфире! Не переключайтесь!', 'Внимание на экран! «$», дорогой зритель!', 'Оп! И на экране «$»!', '«$»! Лучший выбор сезона!'],
+  open: ['Открываю «$»! Спешите видеть!', '«$» — прошу, друг мой!', 'Та-да-дам! «$»!'],
+  find: ['Ищу «$»! Скидка на поиск — сто процентов!', '«$»? Сейчас найдём, дорогой зритель!'],
+  kion: ['Открываю кион! Попкорн за ваш счёт!', 'Кион к вашим услугам, лучший мой покупатель!', 'Ки-ки-кион! Премьера вечера!'],
+  nochan: ['Канала «$» в моём каталоге нет. Открываю кион, ищите сами!', '«$»? Такого товара не завезли. Вот вам кион!'],
+  list: ['Качаю каталог каналов! Не отходите от экранов!', 'Обновляю ассортимент! Минуточку!'],
+  hide: ['Ухожу на рекламу!', 'Исчезаю! Но я вернусь после рекламы!', 'Ладно-ладно, смотрите без меня!'],
+  home: ['И снова я! Главная звезда эфира!', 'Возвращаемся в студию!', 'Кино кончилось, начинается Отто!'],
+  saved: ['Записал! За-за-запомнил навсегда!', 'Внесено в базу лучших покупателей!', 'Запомнил! Гарантия — пожизненная!'],
+  forgot: ['Вычеркнул! Как и не было!', 'Стёрто! Возврату не подлежит!'],
+  nofact: ['А я такого и не помнил, друг мой!'],
+  wipe: ['Память очищена! Здравствуйте, вы у нас впервые?'],
+};
+function quickKind(d){
+  const q = (d.match(/«(.*)»/) || [])[1] || '';
+  if (/^спрятаться/.test(d)) return ['hide', q, 'обида'];
+  if (/^вернуться/.test(d)) return ['home', q, 'радость'];
+  if (/^загрузить список/.test(d)) return ['list', q, 'ехидство'];
+  if (/^открыть поиск/.test(d)) return ['find', q, 'ехидство'];
+  if (/канала «/.test(d)) return ['nochan', q, 'удивление'];
+  if (/^открыть KION/.test(d)) return ['kion', q, 'радость'];
+  if (/^открыть приложение/.test(d)) return ['open', q, 'радость'];
+  return ['on', q, 'радость'];
+}
+function quick(user, kind, q, emo){
+  askGen++; window.__queued = null; // мысль, которая ещё варится, уже не нужна
+  sleeping = false; hint.textContent = ''; aiNote.textContent = ''; qEl.value = ''; autoCount = 0; nextAt = 0; lastAct = now;
+  const v = QUICK[kind].filter(p => p !== lastQuick), p = lastQuick = v.length ? v[Math.random()*v.length|0] : QUICK[kind][0];
+  const say = p.replace('$', () => q);
+  if (!bodies) switchTo(emo); lastEmo = emo;
+  sayEl.textContent = say; if (kind === 'wipe') { history = []; grudge = null; savePast(); } else remember(user, say, false);
+  speakOut(say);
+}
+function askEvent(t){ if (busy) setTimeout(() => askEvent(t), 2000); else ask(t, true); }
 async function ask(text, ev){
   text = (text || '').trim();
+  // простые команды выполняем сразу, даже если он сейчас думает и даже если ноутбук выключен
+  if (!ev && text && window.__otto && mode === 'face') {
+    const mk = __otto.memo(text); if (mk) { quick(text, mk, '', mk === 'nofact' ? 'удивление' : mk === 'wipe' ? 'сонная' : 'радость'); return; }
+    const did = __otto.intent(text);
+    if (did) { const k = quickKind(did); quick(text, k[0], k[1], k[2]); __otto.runPending(); return; }
+  }
   if (busy && !ev && text) { window.__queued = text; return; } // голос сэра не теряем — ответим сразу после текущей мысли
   if (!text || busy || !sample || mode !== 'face' || (bodies && phase !== 'pile')) return;
   if (!ev) { autoCount = 0; if (sleeping) { sleeping = false; text = '(ты спал, тебя разбудили этой фразой) ' + text; } hint.textContent = ''; }
   busy = true; if (!ev) qEl.value = ''; aiNote.textContent = ''; sayEl.textContent = '...';
   const before = cur; if (!bodies) thinking();
-  // простые команды выполняем сразу сами, не надеясь на модель; ИИ только коротко отвечает
   window.__lastUser = ev ? '' : text;
-  const did = !ev && window.__otto ? __otto.intent(text) : null;
-  const asked = did ? text + ' [программа сейчас выполнит: ' + did + '. Коротко скажи об этом, action не пиши]' : text;
+  const gen = askGen;
+  if (!ev && grudge && /(прости|извин|мир[а-я]* с тобой|не обижайся)/i.test(text)) grudge = null;
   try {
-    const res = await sample(prompt(asked, ev), {modelTier: 'default', cache: false});
+    const res = await sample(prompt(text, ev), {modelTier: 'default', cache: false});
+    if (gen !== askGen) throw {stale: true}; // пока думал, зритель дал команду
     let raw = res.text || ''; const a = raw.indexOf('{'), z = raw.lastIndexOf('}');
     const j = JSON.parse(raw.slice(a, z + 1));
     const key = 'ИИ ' + (++aiN % 2); EMO[key] = (j.left || j.right || j.mouth || j.brow) ? build(j) : liteBuild(j); switchTo(key);
     if ('anim' in j) setAnims(j.anim);
     if ('lookAt' in j) lookAt = j.lookAt ? String(j.lookAt).slice(0, 20) : null;
     const say = String(j.say || '').slice(0, 400);
-    sayEl.textContent = say; history.push({who: ev ? 'событие' : 'сэр', t: text.replace(/^\(событие\) /, '')}, {who: 'ты', t: say || '(молча)'});
+    sayEl.textContent = say;
+    if (!ev && !(j.left || j.right || j.mouth || j.brow) && (lastEmo === 'злость' || lastEmo === 'обида')) grudge = {t: Date.now(), w: text.slice(0, 100)};
+    if (!ev && j.remember && window.__otto) __otto.noticed(j.remember, text);
+    remember(text.replace(/^\(событие\) /, ''), say, ev);
     speakOut(say);
-    if (did) __otto.runPending(); // команду выполняем, когда Отто уже ответил
-    if (window.__otto && j.action && !did) __otto.action(j.action);
+    if (window.__otto && j.action) __otto.action(j.action);
     if (j.next && autoOn && j.mode !== 'sleep') { nextAt = now + num(j.next.in, 5, 90, 20); nextWhy = String(j.next.why || '').slice(0, 120); } else nextAt = 0;
     if (j.mode === 'sleep') setTimeout(() => { if (!busy) goSleep(); }, 800 + say.length*70);
   } catch (err) {
-    if (did) __otto.runPending();
+    if (!(err && err.stale)) {
     switchTo(before); sayEl.textContent = '';
     aiNote.textContent = err && err.code === 'rate_limited' ? 'Слишком часто, подожди немного.' : err && err.code === 'not_granted' ? 'Доступ к ИИ не разрешён.' : 'Не получилось, попробуй ещё раз.';
+    }
   }
   lastAct = now; busy = false;
   if (window.__queued) { const q = window.__queued; window.__queued = null; setTimeout(() => ask(q), 300); }
@@ -694,7 +760,7 @@ function speakOut(say){
 const bV = document.getElementById('bVoice'); bV.hidden = false;
 function showV(){ bV.textContent = 'Голос: ' + VOICES[vi][1]; bV.classList.toggle('on', vmode !== 'off'); }
 showV();
-bV.onclick = () => { vi = (vi + 1) % VOICES.length; vmode = VOICES[vi][0]; stopVoice(); showV(); aiNote.textContent = ''; if (vmode !== 'off') speakOut('Так я звучу теперь, сэр.'); };
+bV.onclick = () => { vi = (vi + 1) % VOICES.length; vmode = VOICES[vi][0]; stopVoice(); showV(); aiNote.textContent = ''; if (vmode !== 'off') speakOut('Так я звучу теперь, дорогой зритель!'); };
 
 // ---------- UI ----------
 stage.addEventListener('click', ev => {

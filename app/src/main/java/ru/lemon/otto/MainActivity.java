@@ -471,6 +471,10 @@ public class MainActivity extends Activity implements VoiceLoop.Listener, Speake
 
         @JavascriptInterface public void setLocal(String v) { Keys.saveLocal(MainActivity.this, v); }
 
+        @JavascriptInterface public String memory() { return Keys.memory(MainActivity.this); }
+
+        @JavascriptInterface public void saveMemory(String v) { Keys.saveMemory(MainActivity.this, v); }
+
         @JavascriptInterface public String channels() { return Channels.all(MainActivity.this).toString(); }
 
         @JavascriptInterface public void forget(String name) { Channels.forget(MainActivity.this, name); }
